@@ -1,6 +1,7 @@
 ---
 name: setup-metals-mcp
 description: Configures metals-mcp for the current Scala project so it works identically in the Claude Code CLI and in "Code" inside the Claude Desktop app. Writes a committed self-locating wrapper script plus a machine-local .mcp.json. Use when the user wants to add metals-mcp to a project, says "setup metals-mcp", "add metals-mcp config", "configure metals-mcp here", or is in a Scala project and asks to wire up any metals MCP integration.
+disable-model-invocation: true
 ---
 
 # setup-metals-mcp
