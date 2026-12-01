@@ -1,6 +1,7 @@
 ---
 name: riper-5
 description: Strict operational protocol with 5 modes (Research, Innovate, Plan, Execute, Review) for controlled, step-by-step code changes. Use when the user invokes /riper-5 or says "ENTER RESEARCH MODE", "ENTER INNOVATE MODE", "ENTER PLAN MODE", "ENTER EXECUTE MODE", or "ENTER REVIEW MODE". This protocol prevents unauthorized modifications by requiring explicit mode transitions.
+disable-model-invocation: true
 ---
 
 # RIPER-5 MODE: STRICT OPERATIONAL PROTOCOL

@@ -1,6 +1,7 @@
 ---
 name: centralize-ai-output
 description: Move everything in a project's .ai/ folder into the central AI agent output folder (${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>), replace .ai with a symbolic link to it, and install a global rule so AI agents write their outputs there unless the user names another location. Use when the user runs /centralize-ai-output, asks where the AI outputs of a project are, asks to move or migrate the .ai/ folder, or asks agents to keep their outputs out of the project.
+disable-model-invocation: true
 ---
 
 # centralize-ai-output
