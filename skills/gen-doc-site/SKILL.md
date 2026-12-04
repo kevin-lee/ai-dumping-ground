@@ -27,7 +27,11 @@ A site has one language unless the user asks for more. Never ask whether the use
 - More than one language is on only when the prompt asks for it: a word such as `bilingual`, `bi-lingual`, `multilingual`, `multi-lingual`, `lang-mode` or `lang-mode:on`, a form such as `bilingual=Korean`, or a request in words such as "support both English and Korean" or "in English, Korean and Japanese".
 - The languages are the ones the prompt names. When the prompt turns more languages on but names none, or names only one, ask which languages (question 3 of the intake).
 - The primary language (the first in `languages`, the default) is the language the user writes the request in. When the prompt names the languages in an order with a word such as "primary", "main" or "default", follow it. When the request does not show it (for example `/gen-doc-site bilingual Korean English` with no other text), ask (question 4 of the intake).
-- Hidden language button: when the prompt asks to hide the language feature (`hide`, "hide the language button"), set `"langButton": "param"`. The button then shows only with `?lang-mode=on`. Else the button shows.
+- Hidden language button: when the prompt turns more languages on and also says `hide` or `hidden`, in any position, set `"langButton": "param"`. The button then shows only when the address has `?lang-mode=on`. Else the button shows. Examples:
+  - `/gen-doc-site lang-mode:on hidden` and `/gen-doc-site hidden multilingual`: hidden button, and the skill asks for the languages.
+  - `/gen-doc-site lang-mode:on English, Korean hide`: English and Korean, hidden button.
+  - `/gen-doc-site lang-mode:on English, Korean` and `/gen-doc-site bilingual English Korean`: English and Korean, visible button.
+  - `hide` or `hidden` without a word that turns more languages on does not turn them on.
 - Codes: `English` → `en`, `Korean` → `ko`, `Japanese` → `ja`, `Chinese` → `zh` (`zh-Hans` and `zh-Hant` when the site has both scripts), `French` → `fr`, `German` → `de`, `Spanish` → `es`.
 - The button morphs between short labels (`EN`, `한`, `日`, `简`). 2 languages: a click switches. 3 languages: a click goes to the next language, and dots show the position. 4 or more: a click or `l` opens a menu with the native names.
 
