@@ -31,7 +31,7 @@
       unchanged: '{n} unchanged lines', same: 'No differences', total: 'Total', stepOf: 'Step {i} of {n}',
       close: 'Close', help: 'Keyboard shortcuts', shortcuts: 'Keyboard shortcuts', copyOld: 'Copy the original code', copyNew: 'Copy the new code', oldCode: 'Original', newCode: 'New',
       kSearch: 'Search', kOutline: 'Collapse or expand the outline', kCvd: 'Color vision deficiency colors', kCode: 'Show or hide the Code view settings',
-      kFont: 'Show or hide the zoom settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus',
+      kFont: 'Show or hide the zoom settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus, else the last one opened', kZoomKeys: 'Zoom panel', kZoomStep: 'Zoom out, zoom in', kZoomReset: 'Reset the zoom to 100%',
       on: 'on', off: 'off', theme_set: 'Theme: {v}', width_set: 'Page width: {v}', font_set: 'Zoom: {v}%', lang_set: 'Language: {v}'
     },
     ko: {
@@ -50,7 +50,7 @@
       unchanged: '변경 없는 {n}줄', same: '차이 없음', total: '합계', stepOf: '{n}단계 중 {i}단계',
       close: '닫기', help: '단축키', shortcuts: '단축키', copyOld: '원래 코드 복사', copyNew: '새 코드 복사', oldCode: '원래', newCode: '새 코드',
       kSearch: '검색', kOutline: '목차 접기 또는 펼치기', kCvd: '색각 이상 색상', kCode: '코드 보기 설정 보이기 또는 숨기기',
-      kFont: '확대/축소 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기',
+      kFont: '확대/축소 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기, 없으면 마지막에 연 팝업 닫기', kZoomKeys: '확대/축소 패널', kZoomStep: '축소, 확대', kZoomReset: '100%로 초기화',
       on: '켜짐', off: '꺼짐', theme_set: '테마: {v}', width_set: '페이지 너비: {v}', font_set: '확대/축소: {v}%', lang_set: '언어: {v}'
     }
   };
@@ -191,6 +191,13 @@
   fontNum.addEventListener('input', function () { fontNum.value = fontNum.value.replace(/[^0-9]/g, ''); });
   function commitFontNum() { var v = parseInt(fontNum.value, 10); if (isNaN(v)) fontNum.value = curFont(); else applyFont(v); }
   fontNum.addEventListener('change', commitFontNum);
+  // Keys while the zoom panel has the focus: left and right arrows zoom out and in, r resets.
+  function stepFont(d) { var c = curFont(); applyFont(d < 0 ? Math.ceil(c / FONT_STEP) * FONT_STEP - FONT_STEP : Math.floor(c / FONT_STEP) * FONT_STEP + FONT_STEP); }
+  fontPop.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); stepFont(e.key === 'ArrowLeft' ? -1 : 1); }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); e.stopPropagation(); applyFont(100); }
+  });
   fontNum.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); commitFontNum(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); applyFont(curFont() + 1); }
@@ -201,7 +208,7 @@
   // A plain pop-up (the outline) closes on a click outside it. A floating panel (text size, Code view, shortcuts)
   // stays open until its close button, its toggle button, its shortcut key or Escape closes it, so a reader can use
   // the page and watch the effect of each setting. A reader can drag a floating panel by its title.
-  var pops = [];
+  var pops = [], opened = [];
   function popup(btn, pop, onOpen, floating) {
     var p = { btn: btn, pop: pop, floating: !!floating };
     p.open = function (focusIn) {
@@ -209,9 +216,17 @@
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
       if (floating && !pop.dataset.moved) placeFloating(p);
       if (onOpen) onOpen();
-      if (focusIn || !floating) { var f = pop.querySelector('input, button:not([disabled]):not([data-close]), a[href]'); if (f) f.focus(); }
+      opened = opened.filter(function (o) { return o !== p; }).concat([p]);
+      // A floating panel takes the focus itself, so Escape and its keys work at once and no control changes by accident.
+      if (floating && !focusIn) { pop.tabIndex = -1; pop.focus({ preventScroll: true }); }
+      else { var f = pop.querySelector('input, button:not([disabled]):not([data-close]), a[href]'); if (f) f.focus(); }
     };
-    p.close = function (focusBtn) { if (pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focusBtn) btn.focus(); };
+    p.close = function (focusBtn) {
+      if (pop.hidden) return;
+      var hadFocus = pop.contains(doc.activeElement);
+      pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); opened = opened.filter(function (o) { return o !== p; });
+      if (focusBtn || hadFocus) btn.focus({ preventScroll: true });
+    };
     p.toggle = function (focusIn) { if (pop.hidden) p.open(focusIn); else p.close(false); };
     btn.addEventListener('click', function () { if (pop.hidden) p.open(false); else p.close(true); });
     pop.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); p.close(true); } });
@@ -784,8 +799,17 @@
   }
   function renderHelp() {
     $('help-keys').innerHTML = shortcuts().map(function (k) { return '<dt><kbd>' + esc(k.key) + '</kbd></dt><dd>' + esc(t(k.label)) + '</dd>'; }).join('') +
-      '<dt><kbd>Esc</kbd></dt><dd>' + esc(t('kEsc')) + '</dd>';
+      '<dt><kbd>Esc</kbd></dt><dd>' + esc(t('kEsc')) + '</dd>' +
+      '<dt class="group"></dt><dd class="group">' + esc(t('kZoomKeys')) + '</dd>' +
+      '<dt><kbd>\u2190</kbd> <kbd>\u2192</kbd></dt><dd>' + esc(t('kZoomStep')) + '</dd>' +
+      '<dt><kbd>r</kbd></dt><dd>' + esc(t('kZoomReset')) + '</dd>';
   }
+  doc.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !opened.length) return;
+    var a = doc.activeElement;
+    if (a && (a === q || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    e.preventDefault(); opened[opened.length - 1].close(false);
+  });
   doc.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
     var a = doc.activeElement;
