@@ -422,3 +422,9 @@ html[data-width="standard"] #btn-width g[data-w="standard"], html[data-width="wi
 .code-head .copy-text svg.i { width: 15px; height: 15px; }
 .code-head .copy-text.old span { color: var(--del-ink); }
 .code-head .copy-text.new span { color: var(--add-ink); }
+/* The outline zooms with the content. */
+.outline { zoom: var(--fs); }
+@supports not (zoom: 1) { .outline { font-size: calc(13.5px * var(--fs)); } }
+.keys dd.group { margin-top: 6px; font-weight: 650; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.pop.floating:focus { outline: none; }
+.pop.floating:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

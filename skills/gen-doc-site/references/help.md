@@ -48,6 +48,8 @@ SHORTCUTS (not while you type in a text box)
   /  search           [  collapse or expand the outline    v  color vision deficiency colors
   c  Code view panel  z  zoom panel                         w  page width
   t  move to top      l  language (only when the button shows)   ?  this list
+  Esc  close the pop-up that has the focus, else the last one opened
+  In the zoom panel:  <- and ->  zoom out and in by 10%    r  reset to 100%
 
 URL PARAMETERS
   theme=system|light|dark   width=standard|wide|full   zoom=50..200   cvd=on|off
