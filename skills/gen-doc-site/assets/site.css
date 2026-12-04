@@ -428,3 +428,17 @@ html[data-width="standard"] #btn-width g[data-w="standard"], html[data-width="wi
 .keys dd.group { margin-top: 6px; font-weight: 650; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
 .pop.floating:focus { outline: none; }
 .pop.floating:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Language button: dots for 3 languages, a menu for 4 or more. */
+.lang-btn.mode-dots { padding-bottom: 6px; }
+.lang-dots { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; }
+.lang-btn { position: relative; }
+.lang-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--line-2); }
+.lang-dots i.on { background: var(--accent); }
+.lang-menu { min-width: 200px; padding: 6px; }
+.lang-menu button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: transparent; padding: 7px 10px; border-radius: 8px; text-align: left; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.lang-menu .lm-code { display: inline-grid; place-items: center; min-width: 30px; height: 24px; border: 1px solid var(--line-2); border-radius: 6px; font-weight: 700; font-size: 13px; }
+.lang-menu .lm-name { flex: 1; }
+.lang-menu .lm-chk { color: var(--accent); visibility: hidden; }
+.lang-menu [aria-checked="true"] .lm-chk { visibility: visible; }
+.lang-menu [aria-checked="true"] .lm-code { border-color: var(--accent); color: var(--accent); }

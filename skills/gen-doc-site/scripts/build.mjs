@@ -32,7 +32,7 @@ const site = readJson(join(srcDir, 'site.json'));
 
 // ---------- Languages ----------
 const LANG_DEFAULTS = {
-  en: ['EN', 'English'], ko: ['한', '한국어'], ja: ['日', '日本語'], zh: ['中', '中文'], fr: ['FR', 'Français'], de: ['DE', 'Deutsch'],
+  en: ['EN', 'English'], ko: ['한', '한국어'], ja: ['日', '日本語'], zh: ['中', '中文'], 'zh-Hans': ['简', '简体中文'], 'zh-Hant': ['繁', '繁體中文'], fr: ['FR', 'Français'], de: ['DE', 'Deutsch'],
   es: ['ES', 'Español'], pt: ['PT', 'Português'], it: ['IT', 'Italiano'], vi: ['VI', 'Tiếng Việt'], ru: ['RU', 'Русский']
 };
 const languages = (site.languages || ['en']).map((l) => {
