@@ -20,7 +20,7 @@
       scopePage: 'Whole page', scopeSection: 'Current section', scopePageT: 'Search the whole page', scopeSectionT: 'Search only the section you are reading',
       top: 'Move to top', theme: 'Theme', themeSystem: 'System theme', themeLight: 'Light theme', themeDark: 'Dark theme',
       width: 'Page width', wStandard: 'Standard', wWide: 'Wide', wFull: 'Full', next: 'next',
-      fontSize: 'Text size', fontDec: 'Smaller text', fontInc: 'Larger text', fontPct: 'Text size in percent', reset: 'Reset',
+      fontSize: 'Zoom', fontDec: 'Zoom out', fontInc: 'Zoom in', fontPct: 'Zoom in percent', reset: 'Reset',
       cvd: 'Color vision deficiency colors', codeView: 'Code view', wrap: 'Line wrap', split: 'Side by side diff',
       full: 'Show whole files', ws: 'Ignore whitespace', outline: 'Outline', collapse: 'Collapse the outline', expand: 'Pin the outline open',
       resize: 'Resize the outline', glossary: 'Glossary', usedIn: 'Used in', notUsed: 'Not used in the text', refs: 'References',
@@ -31,15 +31,15 @@
       unchanged: '{n} unchanged lines', same: 'No differences', total: 'Total', stepOf: 'Step {i} of {n}',
       close: 'Close', help: 'Keyboard shortcuts', shortcuts: 'Keyboard shortcuts', copyOld: 'Copy the original code', copyNew: 'Copy the new code', oldCode: 'Original', newCode: 'New',
       kSearch: 'Search', kOutline: 'Collapse or expand the outline', kCvd: 'Color vision deficiency colors', kCode: 'Show or hide the Code view settings',
-      kFont: 'Show or hide the text size settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus',
-      on: 'on', off: 'off', theme_set: 'Theme: {v}', width_set: 'Page width: {v}', font_set: 'Text size: {v}%', lang_set: 'Language: {v}'
+      kFont: 'Show or hide the zoom settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus',
+      on: 'on', off: 'off', theme_set: 'Theme: {v}', width_set: 'Page width: {v}', font_set: 'Zoom: {v}%', lang_set: 'Language: {v}'
     },
     ko: {
       skip: '본문으로 건너뛰기', search: '검색', searchPh: '검색', clear: '검색어 지우기', scope: '검색 범위',
       scopePage: '전체 페이지', scopeSection: '현재 섹션', scopePageT: '페이지 전체에서 검색', scopeSectionT: '지금 읽는 섹션에서만 검색',
       top: '맨 위로', theme: '테마', themeSystem: '시스템 테마', themeLight: '라이트 테마', themeDark: '다크 테마',
       width: '페이지 너비', wStandard: '기본', wWide: '넓게', wFull: '전체', next: '다음',
-      fontSize: '글자 크기', fontDec: '글자 작게', fontInc: '글자 크게', fontPct: '글자 크기 (퍼센트)', reset: '초기화',
+      fontSize: '확대/축소', fontDec: '축소', fontInc: '확대', fontPct: '확대 비율 (퍼센트)', reset: '초기화',
       cvd: '색각 이상 색상', codeView: '코드 보기', wrap: '줄 바꿈', split: '나란히 비교',
       full: '파일 전체 보기', ws: '공백 무시', outline: '목차', collapse: '목차 접기', expand: '목차 고정',
       resize: '목차 너비 조절', glossary: '용어집', usedIn: '사용 위치', notUsed: '본문에서 사용하지 않음', refs: '참고 자료',
@@ -50,8 +50,8 @@
       unchanged: '변경 없는 {n}줄', same: '차이 없음', total: '합계', stepOf: '{n}단계 중 {i}단계',
       close: '닫기', help: '단축키', shortcuts: '단축키', copyOld: '원래 코드 복사', copyNew: '새 코드 복사', oldCode: '원래', newCode: '새 코드',
       kSearch: '검색', kOutline: '목차 접기 또는 펼치기', kCvd: '색각 이상 색상', kCode: '코드 보기 설정 보이기 또는 숨기기',
-      kFont: '글자 크기 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기',
-      on: '켜짐', off: '꺼짐', theme_set: '테마: {v}', width_set: '페이지 너비: {v}', font_set: '글자 크기: {v}%', lang_set: '언어: {v}'
+      kFont: '확대/축소 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기',
+      on: '켜짐', off: '꺼짐', theme_set: '테마: {v}', width_set: '페이지 너비: {v}', font_set: '확대/축소: {v}%', lang_set: '언어: {v}'
     }
   };
   var state = { lang: LANGS[0].code };
@@ -774,7 +774,7 @@
       { key: '[', label: 'kOutline', run: function () { var c = !root.classList.contains('sb-collapsed'); applySidebar(c); } },
       { key: 'v', label: 'kCvd', run: function () { cvdBtn.click(); } },
       { key: 'c', label: 'kCode', run: function () { codePopup.toggle(false); }, when: function () { return visible($('btn-code')); } },
-      { key: 'f', label: 'kFont', run: function () { fontPopup.toggle(false); } },
+      { key: 'z', label: 'kFont', run: function () { fontPopup.toggle(false); } },
       { key: 'w', label: 'kWidth', run: function () { widthBtn.click(); } },
       { key: 't', label: 'kTop', run: function () { $('btn-top').click(); } },
       { key: 'l', label: 'kLang', run: function () { langBtn.click(); }, when: function () { return !langBtn.hidden; } },
