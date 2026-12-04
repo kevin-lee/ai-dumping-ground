@@ -1,0 +1,10 @@
+<h2><span lang="en">Overview</span><span lang="ko">개요</span></h2>
+<p lang="en">The service uses RAG. It finds passages that are related to the question, and then an LLM writes the answer from those passages. Each passage has an embedding, and an ANN index finds the closest ones.</p>
+<p lang="ko">이 서비스는 RAG를 사용합니다. 질문과 관련된 문단을 찾은 다음, LLM이 그 문단으로 답을 작성합니다. 각 문단에는 임베딩이 있고, ANN 인덱스가 가장 가까운 문단을 찾습니다.</p>
+<div class="stats">
+  <div class="stat"><div class="v">1.4 s</div><div class="l"><span lang="en">Median answer time</span><span lang="ko">답변 시간 중앙값</span></div><div class="d down">+0.2 s</div></div>
+  <div class="stat"><div class="v">92%</div><div class="l"><span lang="en">Answers with a source</span><span lang="ko">출처가 있는 답변</span></div><div class="d up">+6 pt</div></div>
+  <div class="stat"><div class="v">3.1&times;</div><div class="l">ROI</div></div>
+</div>
+<div class="callout tip"><div lang="en">Hover or tap a dotted term to see its definition. Press <kbd>/</kbd> to search.</div><div lang="ko">점선이 있는 용어에 마우스를 올리거나 탭하면 정의가 나옵니다. <kbd>/</kbd> 키로 검색합니다.</div></div>
+<viz type="donut">{"title":{"en":"Where the time goes","ko":"시간 분포"},"unit":"ms","items":[{"label":{"en":"Embed","ko":"임베딩"},"value":80},{"label":{"en":"Search","ko":"검색"},"value":120},{"label":{"en":"Rerank","ko":"재정렬"},"value":200},{"label":{"en":"Generate","ko":"생성"},"value":1000}],"caption":{"en":"Generation takes most of the time.","ko":"생성이 대부분의 시간을 차지합니다."}}</viz>

@@ -1,0 +1,262 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["playwright>=1.49"]
+# ///
+"""Browser checks for a page built by gen-doc-site. Run through test-gen-doc-site.sh.
+
+usage: uv run test_gen_doc_site.py <page.html> [screenshot folder]
+"""
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+page_path = Path(sys.argv[1]).resolve()
+shots = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+url = page_path.as_uri()
+failures = 0
+
+
+def check(name, ok, detail=""):
+    global failures
+    if not ok:
+        failures += 1
+    print(f"{'PASS' if ok else 'FAIL'}: {name}{'' if ok or not detail else ' (' + str(detail) + ')'}")
+
+
+with sync_playwright() as p:
+    try:
+        browser = p.chromium.launch(channel="chrome", args=["--host-resolver-rules=MAP * ~NOTFOUND"])
+    except Exception:
+        browser = p.chromium.launch(args=["--host-resolver-rules=MAP * ~NOTFOUND"])
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme="light")
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.goto(url)
+    pg.wait_for_timeout(400)
+    check("no script errors on load", not errors, errors)
+    check("search scope defaults to Whole page", pg.get_attribute('[data-scope="page"]', "aria-checked") == "true")
+    check("outline lists the sections and the glossary", pg.locator("#outline a").count() >= 3 and pg.locator('#outline a[href="#glossary"]').count() == 1)
+    figs = pg.locator("figure.viz").count()
+    rendered = pg.evaluate("Array.from(document.querySelectorAll('figure.viz')).filter(f => f.querySelector('svg, ol.tl, ul.tree')).length")
+    check("every figure renders", figs == rendered, f"{rendered} of {figs}")
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+        pg.screenshot(path=str(shots / "light-full.png"), full_page=True)
+
+    # Search: "/" focuses the input, results show context, Enter jumps.
+    pg.locator("body").click(position={"x": 700, "y": 600})
+    pg.keyboard.press("/")
+    check("/ focuses the search input", pg.evaluate("document.activeElement.id") == "q")
+    pg.keyboard.type("passage")
+    pg.wait_for_timeout(150)
+    n_page = pg.locator("#results .res").count()
+    check("search shows results with context", n_page > 0 and pg.locator("#results .res .crumb b").count() > 0, n_page)
+    pg.click('[data-scope="section"]')
+    pg.wait_for_timeout(150)
+    n_sec = pg.locator("#results .res").count()
+    check("Current section scope gives fewer or equal results", n_sec <= n_page, f"{n_sec} vs {n_page}")
+    pg.click('[data-scope="page"]')
+    pg.locator("#q").press("ArrowUp")  # the last result, far down the page
+    pg.locator("#q").press("Enter")
+    pg.wait_for_timeout(800)
+    check("Enter on a result scrolls the page", pg.evaluate("window.scrollY") > 200)
+    check("the result list closes after the jump", not pg.is_visible("#results"))
+    pg.locator("#q").press("Escape")
+    pg.locator("#q").press("Escape")
+
+    # Top bar controls.
+    pg.click("#btn-top")
+    try:
+        pg.wait_for_function("window.scrollY < 5", timeout=4000)
+    except Exception:
+        pass
+    check("Move to top scrolls to the top", pg.evaluate("window.scrollY") < 5, pg.evaluate("window.scrollY"))
+    pg.click("#btn-width")
+    check("width toggle goes to wide", pg.get_attribute("html", "data-width") == "wide")
+    pg.click("#btn-width")
+    pg.click("#btn-width")
+    check("width toggle cycles back to standard", pg.get_attribute("html", "data-width") == "standard")
+    pg.click('[data-theme-btn="dark"]')
+    check("theme Dark sets data-theme", pg.get_attribute("html", "data-theme") == "dark")
+    pg.click('[data-theme-btn="system"]')
+    pg.click("#btn-font")
+    check("text size pop-up opens", pg.is_visible("#font-pop"))
+    pg.click("#font-inc")
+    check("+ makes the text 110%", pg.input_value("#font-num") == "110")
+    pg.fill("#font-num", "135")
+    pg.press("#font-num", "Enter")
+    check("typed value sets 135%", abs(float(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--fs')")) - 1.35) < 0.001)
+    pg.click("#font-reset")
+    check("reset goes back to 100%", pg.input_value("#font-num") == "100")
+    pg.click('#outline a[href="#performance"]')
+    pg.wait_for_timeout(300)
+    check("text size panel stays open while the reader uses the page", pg.is_visible("#font-pop"))
+    pg.click("#font-pop [data-close]")
+    check("close button closes the text size panel", not pg.is_visible("#font-pop"))
+    pg.click("#btn-cvd")
+    check("color vision deficiency toggle", pg.evaluate("document.documentElement.classList.contains('cvd')") and pg.get_attribute("#btn-cvd", "aria-pressed") == "true")
+    pg.click("#btn-cvd")
+
+    # Sidebar: collapse to a rail, open the outline pop-up, resize.
+    pg.click("#sb-collapse")
+    check("sidebar collapses to a rail", pg.is_visible("#rail") and not pg.is_visible("#sidebar"))
+    ex, ol = pg.locator("#sb-expand").bounding_box(), pg.locator("#rail-outline").bounding_box()
+    check("expand button is on the rail, above the outline button", pg.is_visible("#sb-expand") and ex["y"] < ol["y"])
+    pg.click("#rail-outline")
+    check("rail icon opens the outline pop-up", pg.is_visible("#outline-pop") and pg.locator("#outline-2 a").count() > 0)
+    pg.click("#sb-expand")
+    check("pin button opens the sidebar again", pg.is_visible("#sidebar"))
+    box = pg.locator("#sb-resize").bounding_box()
+    pg.mouse.move(box["x"] + 4, box["y"] + 200)
+    pg.mouse.down()
+    pg.mouse.move(box["x"] + 84, box["y"] + 200, steps=5)
+    pg.mouse.up()
+    w = pg.evaluate("document.getElementById('sidebar').offsetWidth")
+    check("sidebar can be resized", w > 320, w)
+
+    # Glossary: tooltip on hover, entries link to every occurrence.
+    terms = pg.locator(".page .term").count()
+    term = pg.locator(".page .term").first
+    term.scroll_into_view_if_needed()
+    term.hover()
+    pg.wait_for_timeout(300)
+    check("term tooltip shows on hover", pg.is_visible("#tip") and pg.locator("#tip a[href^='#g-']").count() == 1)
+    occ = pg.locator("#glossary .occ a").count()
+    check("glossary links every occurrence", terms > 0 and occ == terms, f"{occ} links, {terms} terms")
+    pg.mouse.move(5, 500)
+
+    # Figures.
+    flow = pg.locator('figure[data-viz="flow"]').first
+    if flow.count():
+        flow.locator(".node").nth(1).click()
+        check("flow node click shows details", flow.locator(".viz-detail b").count() == 1 and flow.locator(".node.hot").count() >= 2)
+        if flow.locator('.viz-steps button[data-a="next"]').count():
+            flow.locator('.viz-steps button[data-a="next"]').click()
+            check("flow steps show the step text", "1 /" in flow.locator(".viz-steps .count").inner_text())
+    seq = pg.locator('figure[data-viz="sequence"]').first
+    if seq.count():
+        seq.locator('.viz-steps button[data-a="next"]').click()
+        check("sequence Next highlights a message", seq.locator(".msg.cur").count() == 1)
+    bar = pg.locator('figure[data-viz="bar"]').first
+    if bar.count():
+        bar.locator(".viz-acts .sbtn").first.click()
+        check("Table button shows the data table", bar.locator(".viz-table table").is_visible())
+        bar.locator(".viz-acts .sbtn").first.click()
+        cat = bar.locator("g.cat").first
+        cat.scroll_into_view_if_needed()
+        bb = cat.bounding_box()
+        pg.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] - 5)
+        pg.wait_for_timeout(150)
+        check("bar hover shows a tooltip", pg.is_visible("#tip"))
+        pg.mouse.move(5, 500)
+
+    # Code and diff toggles are global.
+    if pg.locator(".code, .diff").count():
+        check("code view button is shown", pg.is_visible("#btn-code"))
+        pg.click("#btn-code")
+        pg.click('[data-toggle="wrap"]')
+        check("line wrap is global", pg.evaluate("document.documentElement.classList.contains('wrap')"))
+        if pg.locator(".diff").count():
+            split_before = pg.locator(".diff.split").count()
+            pg.click('[data-toggle="split"]')
+            check("side by side toggles every diff", pg.locator(".diff.split").count() != split_before)
+            pg.click('[data-toggle="full"]')
+            check("show whole files removes the gaps", pg.locator(".diff tr.gap").count() == 0)
+            rows = pg.locator(".diff tr").count()
+            check("diff has rows", rows > 0, rows)
+        check("Code view panel stays open after a toggle", pg.is_visible("#code-pop"))
+        pg.click("#code-pop [data-close]")
+        check("close button closes the Code view panel", not pg.is_visible("#code-pop"))
+        check("copy buttons on every block", pg.locator(".code .copy").count() == pg.locator(".code").count())
+        n_diff = pg.locator(".diff").count()
+        check("each diff has a copy button for the original and the new code", pg.locator(".diff .copy.old").count() == n_diff and pg.locator(".diff .copy.new").count() == n_diff)
+
+    # Language: the button morphs, and the top bar controls do not move.
+    if pg.is_visible("#btn-lang"):
+        before = pg.evaluate("['#search','#btn-top','#btn-lang','#scope'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })")
+        pg.click("#btn-lang")
+        pg.wait_for_timeout(350)
+        after = pg.evaluate("['#search','#btn-top','#btn-lang','#scope'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })")
+        check("language change keeps the top bar layout", before == after, f"{before} -> {after}")
+        check("language change switches data-lang", pg.get_attribute("html", "data-lang") != "en")
+        if shots:
+            pg.screenshot(path=str(shots / "lang2.png"))
+        pg.click("#btn-lang")
+    # Help pop-up and shortcuts.
+    pg.locator("body").click(position={"x": 700, "y": 700})
+    tools_right = pg.evaluate("Math.max(...Array.from(document.querySelectorAll('.tools > *')).filter(e => e.offsetParent).map(e => e.getBoundingClientRect().right))")
+    check("help button is at the very right of the top bar", abs(pg.locator("#btn-help").bounding_box()["x"] + pg.locator("#btn-help").bounding_box()["width"] - tools_right) < 1)
+    pg.click("#btn-help")
+    keys = pg.locator("#help-keys kbd").all_inner_texts()
+    check("help lists the shortcuts", all(k in keys for k in ["/", "[", "v", "c", "f", "w", "t", "?"]), keys)
+    check("help lists l only when the language button shows", ("l" in keys) == pg.is_visible("#btn-lang"))
+    pg.click("#help-pop [data-close]")
+    pg.locator("body").click(position={"x": 700, "y": 700})
+    pg.keyboard.press("[")
+    check("[ collapses the outline", pg.evaluate("document.documentElement.classList.contains('sb-collapsed')"))
+    pg.keyboard.press("[")
+    check("[ expands the outline", not pg.evaluate("document.documentElement.classList.contains('sb-collapsed')"))
+    pg.keyboard.press("v")
+    check("v turns on color vision deficiency colors", pg.evaluate("document.documentElement.classList.contains('cvd')"))
+    pg.keyboard.press("v")
+    pg.keyboard.press("w")
+    check("w changes the page width", pg.get_attribute("html", "data-width") == "wide")
+    pg.keyboard.press("w"); pg.keyboard.press("w")
+    pg.keyboard.press("f")
+    check("f shows the text size panel", pg.is_visible("#font-pop"))
+    pg.keyboard.press("f")
+    check("f hides the text size panel", not pg.is_visible("#font-pop"))
+    if pg.is_visible("#btn-code"):
+        pg.keyboard.press("c")
+        check("c shows the Code view panel", pg.is_visible("#code-pop"))
+        pg.keyboard.press("c")
+        check("c hides the Code view panel", not pg.is_visible("#code-pop"))
+    if pg.is_visible("#btn-lang"):
+        lang0 = pg.get_attribute("html", "data-lang")
+        pg.keyboard.press("l")
+        check("l changes the language", pg.get_attribute("html", "data-lang") != lang0)
+        pg.keyboard.press("l")
+    pg.keyboard.press("?")
+    check("? shows the help", pg.is_visible("#help-pop"))
+    pg.keyboard.press("?")
+    pg.evaluate("window.scrollTo(0, 2000)")
+    pg.keyboard.press("t")
+    try:
+        pg.wait_for_function("window.scrollY < 5", timeout=4000)
+    except Exception:
+        pass
+    check("t moves to the top", pg.evaluate("window.scrollY") < 5)
+    pg.locator("#q").focus()
+    pg.keyboard.press("w")
+    check("shortcuts do nothing while typing in the search box", pg.get_attribute("html", "data-width") == "standard" and pg.input_value("#q") == "w")
+    pg.fill("#q", "")
+    check("no script errors after the checks", not errors, errors)
+
+    # Without lang-mode=on, a site with "langButton": "param" has no language button and no l shortcut.
+    hidden_src = page_path.with_name("param.html")
+    if hidden_src.exists():
+        hp = ctx.new_page()
+        hp.goto(hidden_src.as_uri())
+        hp.wait_for_timeout(300)
+        hp.click("#btn-help")
+        hk = hp.locator("#help-keys kbd").all_inner_texts()
+        check("param site: no language button and no l in the help", not hp.is_visible("#btn-lang") and "l" not in hk, hk)
+        hp.goto(hidden_src.as_uri() + "?lang-mode=on")
+        hp.wait_for_timeout(300)
+        check("param site: ?lang-mode=on shows the language button", hp.is_visible("#btn-lang"))
+
+    # A page without lang-mode=on hides the button when site.json says "param".
+    mobile = browser.new_context(viewport={"width": 400, "height": 860}, color_scheme="dark")
+    mp = mobile.new_page()
+    mp.goto(url)
+    mp.wait_for_timeout(300)
+    wide = mp.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
+    check("no horizontal page scroll at 400 px", not wide)
+    if shots:
+        mp.screenshot(path=str(shots / "mobile-dark.png"))
+    browser.close()
+
+print(f"{failures} check(s) failed" if failures else "all checks passed")
+sys.exit(1 if failures else 0)

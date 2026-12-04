@@ -20,9 +20,9 @@ aiskills install kevin-lee/ai-dumping-ground
 
 ## Skill output folder
 
-`riper-5`, `pr-analysis` and `gen-motion-graphics` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
+`riper-5`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-site` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
 
-Each skill asks where to store its outputs. `riper-5` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists.
+Each skill asks where to store its outputs. `riper-5` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-site` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only the doc site.
 
 `<project>` identifies the project:
 
@@ -38,6 +38,7 @@ Layout:
 ├── plans/          riper-5 plans
 ├── done/           riper-5 plans after review
 ├── docs/pr/        pr-analysis reports
+├── docs/<name>/    gen-doc-site sites (<name>.html and source/)
 └── video/          gen-motion-graphics videos
 ```
 
@@ -91,6 +92,12 @@ To test other images, pass their names. This needs network access to pull the im
 
 ```
 bash scripts/skills/test-gen-motion-graphics-check.sh
+```
+
+[test-gen-doc-site.sh](scripts/skills/test-gen-doc-site.sh) builds the example source of `gen-doc-site` in a temporary folder. It checks that the build reports a broken source, that `init.mjs` creates a source that builds, and it opens the page in Chrome with [test_gen_doc_site.py](scripts/skills/test_gen_doc_site.py) to use the search, the top bar controls, the sidebar, the glossary, the figures, the code toggles and the language button. It needs `node`, `uv` and Google Chrome (or Playwright's Chromium), and network access to download Playwright and, on the first run, highlight.js. Set `KEEP_TEST_DIR=1` to keep the temporary folder with the screenshots.
+
+```
+bash scripts/skills/test-gen-doc-site.sh
 ```
 
 ## Scripts

@@ -1,0 +1,8 @@
+{
+  "id": "rag-pipeline",
+  "title": { "en": "How the RAG pipeline answers a question", "ko": "RAG 파이프라인이 질문에 답하는 방법" },
+  "subtitle": { "en": "An example site that uses every part of the gen-doc-site template.", "ko": "gen-doc-site 템플릿의 모든 기능을 사용하는 예제 사이트입니다." },
+  "meta": [{ "en": "Updated 2026-12-04", "ko": "2026-12-04 수정" }],
+  "languages": ["en", "ko"],
+  "langButton": "show"
+}

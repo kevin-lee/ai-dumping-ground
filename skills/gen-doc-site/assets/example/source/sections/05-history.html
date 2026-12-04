@@ -1,0 +1,11 @@
+<h2><span lang="en">History and layout</span><span lang="ko">이력과 구성</span></h2>
+<viz type="timeline">{"title":{"en":"Releases","ko":"릴리스"},"groups":{"feat":{"en":"Feature","ko":"기능"},"fix":{"en":"Fix","ko":"수정"}},
+ "events":[
+  {"when":"2026-03","title":"v1","group":"feat","desc":{"en":"First release with plain vector search.","ko":"단순 벡터 검색을 사용한 첫 릴리스."}},
+  {"when":"2026-06","title":{"en":"Rate limit","ko":"요청 한도"},"group":"fix","desc":{"en":"The gateway limits each token to 10 requests per second.","ko":"게이트웨이가 토큰마다 초당 10개 요청으로 제한합니다."}},
+  {"when":"2026-09","title":"v2","group":"feat","desc":{"en":"Adds the reranker and the score filter.","ko":"재정렬기와 점수 필터를 추가합니다."}}
+ ]}</viz>
+<viz type="tree">{"title":{"en":"Repository layout","ko":"저장소 구성"},"root":{"label":"rag-service/","children":[
+  {"label":"api/","note":{"en":"gateway and routes","ko":"게이트웨이와 라우트"},"children":[{"label":"ask.py"},{"label":"auth.py"}]},
+  {"label":"retrieval/","children":[{"label":"retrieve.py","note":{"en":"see Implementation","ko":"구현 참고"}},{"label":"rerank.py"}]},
+  {"label":"README.md"}]}}</viz>

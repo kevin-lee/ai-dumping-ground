@@ -1,0 +1,13 @@
+[
+  { "id": "rag", "term": "RAG", "full": { "en": "Retrieval-Augmented Generation", "ko": "검색 증강 생성" },
+    "def": { "en": "A method that finds related documents first and gives them to a language model with the question.", "ko": "관련 문서를 먼저 찾고, 질문과 함께 언어 모델에 전달하는 방법입니다." },
+    "refs": [{ "title": "Lewis et al. 2020", "url": "https://arxiv.org/abs/2005.11401" }] },
+  { "id": "llm", "term": "LLM", "full": { "en": "Large Language Model", "ko": "대규모 언어 모델" },
+    "def": { "en": "A model that predicts text. It writes the answer from the question and the retrieved passages.", "ko": "텍스트를 예측하는 모델입니다. 질문과 검색된 문단으로 답을 작성합니다." } },
+  { "id": "ann", "term": "ANN", "full": { "en": "Approximate Nearest Neighbor", "ko": "근사 최근접 이웃" },
+    "def": { "en": "A search that finds vectors close to a query vector quickly, and accepts a small loss of accuracy.", "ko": "질의 벡터와 가까운 벡터를 빠르게 찾는 검색입니다. 정확도를 조금 잃는 대신 빠릅니다." } },
+  { "id": "embedding", "term": { "en": "embedding", "ko": "임베딩" }, "match": ["embeddings", "embedding", "임베딩"],
+    "def": { "en": "A list of numbers that stands for the meaning of a text. Similar texts get similar lists.", "ko": "텍스트의 의미를 나타내는 숫자 목록입니다. 비슷한 텍스트는 비슷한 목록을 가집니다." } },
+  { "id": "roi", "term": "ROI", "full": { "en": "Return on Investment", "ko": "투자 수익률" },
+    "def": { "en": "The gain from a cost, divided by the cost.", "ko": "비용 대비 얻은 이익의 비율입니다." } }
+]
