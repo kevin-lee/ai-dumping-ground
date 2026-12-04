@@ -30,10 +30,11 @@ OUTPUT
 WHAT THE PAGE HAS
   Top bar: search with results in context (/ focuses it, scope Whole page or
   Current section), Move to top, page width (standard, wide, full), theme
-  (System, Light, Dark), text size panel (50 to 200%), color vision deficiency
+  (System, Light, Dark), zoom panel (50 to 200%, scales the text, figures, code
+  and tables of the content), color vision deficiency
   colors, Code view panel when the page has code, language button, and ? for
   the keyboard shortcuts at the very right.
-  The text size, Code view and shortcut panels float: they stay open while you
+  The zoom, Code view and shortcut panels float: they stay open while you
   use the page, close with their x button, and move when you drag their title.
   Left sidebar: outline, resizable, collapses to a narrow bar with an expand
   button and an outline button that opens the outline in a pop-up.
@@ -45,11 +46,11 @@ WHAT THE PAGE HAS
 
 SHORTCUTS (not while you type in a text box)
   /  search           [  collapse or expand the outline    v  color vision deficiency colors
-  c  Code view panel  f  text size panel                    w  page width
+  c  Code view panel  z  zoom panel                         w  page width
   t  move to top      l  language (only when the button shows)   ?  this list
 
 URL PARAMETERS
-  theme=system|light|dark   width=standard|wide|full   font=50..200   cvd=on|off
+  theme=system|light|dark   width=standard|wide|full   zoom=50..200   cvd=on|off
   lang=<code>   lang-mode=on   scope=section   wrap=on|off   split=on|off
   full=on|off   ws=on|off
 

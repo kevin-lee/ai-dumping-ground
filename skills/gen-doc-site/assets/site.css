@@ -166,7 +166,9 @@ html:not(.sb-collapsed) .rail { display: none; }
 /* ---------- Content ---------- */
 main { flex: 1; min-width: 0; }
 main:focus { outline: none; }
-.page { max-width: var(--page-w); margin: 0 auto; padding: 32px 40px 96px; font-size: calc(16px * var(--fs)); line-height: 1.68; }
+/* Zoom scales the whole content column (text, figures, code, tables, images). The top bar and the sidebar keep their size. */
+.page { max-width: var(--page-w); margin: 0 auto; padding: 32px 40px 96px; font-size: 16px; line-height: 1.68; zoom: var(--fs); }
+@supports not (zoom: 1) { .page { font-size: calc(16px * var(--fs)); } }
 html[data-width="wide"] { --page-w: 1240px; }
 html[data-width="full"] { --page-w: 100%; }
 .doc-head { padding: 12px 0 20px; border-bottom: 1px solid var(--line); margin-bottom: 1.6em; }

@@ -1,6 +1,6 @@
 ---
 name: gen-doc-site
-description: Create or update a single-page HTML documentation site with a fixed, reusable UI (search with results in context, outline sidebar, theme, page width, text size, color vision deficiency colors, glossary tooltips, interactive figures, code with syntax colors and diffs, optional language button). You write only the content source, and a build script puts it into the bundled template. Use when the user invokes /gen-doc-site or asks for a doc site, a documentation page, an explainer page or a one-page HTML guide about a topic, a codebase or a design.
+description: Create or update a single-page HTML documentation site with a fixed, reusable UI (search with results in context, outline sidebar, theme, page width, zoom, color vision deficiency colors, glossary tooltips, interactive figures, code with syntax colors and diffs, optional language button). You write only the content source, and a build script puts it into the bundled template. Use when the user invokes /gen-doc-site or asks for a doc site, a documentation page, an explainer page or a one-page HTML guide about a topic, a codebase or a design.
 disable-model-invocation: true
 ---
 
