@@ -1,0 +1,36 @@
+<h2><span lang="en">Architecture</span><span lang="ko">구조</span></h2>
+<p lang="en">Select a box to see what it does. Use the step buttons to follow one question through the system.</p>
+<p lang="ko">상자를 선택하면 하는 일이 나옵니다. 단계 버튼으로 질문 하나가 시스템을 지나는 과정을 따라갑니다.</p>
+<viz type="flow">{"title":{"en":"Request path","ko":"요청 경로"},
+ "groups":{"edge":{"en":"Edge","ko":"엣지"},"core":{"en":"Core","ko":"코어"},"data":{"en":"Data","ko":"데이터"}},
+ "nodes":[
+  {"id":"user","label":{"en":"User","ko":"사용자"},"shape":"pill","group":"edge","desc":{"en":"Sends a question.","ko":"질문을 보냅니다."}},
+  {"id":"api","label":{"en":"API gateway","ko":"API 게이트웨이"},"group":"edge","desc":{"en":"Checks the token and the rate limit.","ko":"토큰과 요청 한도를 확인합니다."}},
+  {"id":"ret","label":{"en":"Retriever","ko":"검색기"},"group":"core","desc":{"en":"Embeds the question and searches the index.","ko":"질문을 임베딩하고 인덱스를 검색합니다."}},
+  {"id":"idx","label":{"en":"Vector index","ko":"벡터 인덱스"},"shape":"db","group":"data","desc":{"en":"Holds one vector per passage.","ko":"문단마다 벡터 하나를 저장합니다."}},
+  {"id":"rr","label":{"en":"Reranker","ko":"재정렬기"},"group":"core","desc":{"en":"Orders the passages by relevance.","ko":"관련성 순서로 문단을 정렬합니다."}},
+  {"id":"llm","label":"LLM","group":"core","desc":{"en":"Writes the answer.","ko":"답을 작성합니다."}}
+ ],
+ "edges":[
+  {"from":"user","to":"api","label":{"en":"question","ko":"질문"}},
+  {"from":"api","to":"ret"},{"from":"ret","to":"idx","label":"k=10"},{"from":"idx","to":"rr"},
+  {"from":"rr","to":"llm","label":{"en":"top 5","ko":"상위 5개"}},{"from":"llm","to":"user","label":{"en":"answer","ko":"답"},"style":"dashed"}
+ ],
+ "steps":[
+  {"nodes":["user","api"],"text":{"en":"The user sends a question to the API gateway.","ko":"사용자가 API 게이트웨이로 질문을 보냅니다."}},
+  {"nodes":["api","ret","idx"],"text":{"en":"The retriever embeds the question and searches the index.","ko":"검색기가 질문을 임베딩하고 인덱스를 검색합니다."}},
+  {"nodes":["idx","rr","llm"],"text":{"en":"The reranker keeps the 5 best passages for the LLM.","ko":"재정렬기가 LLM에 줄 상위 5개 문단을 고릅니다."}},
+  {"nodes":["llm","user"],"edges":["llm>user"],"text":{"en":"The LLM writes the answer and cites the passages.","ko":"LLM이 답을 작성하고 문단을 인용합니다."}}
+ ]}</viz>
+<h3 id="sequence"><span lang="en">One request, step by step</span><span lang="ko">요청 하나의 단계</span></h3>
+<viz type="sequence">{"title":{"en":"Calls for one question","ko":"질문 하나의 호출"},
+ "actors":[{"id":"c","label":{"en":"Client","ko":"클라이언트"}},{"id":"a","label":"API"},{"id":"r","label":{"en":"Retriever","ko":"검색기"}},{"id":"m","label":"LLM"}],
+ "messages":[
+  {"from":"c","to":"a","label":"POST /ask"},
+  {"from":"a","to":"r","label":"retrieve(q)","note":{"en":"The API passes the question and k=5.","ko":"API가 질문과 k=5를 전달합니다."}},
+  {"from":"r","to":"r","label":{"en":"rerank","ko":"재정렬"}},
+  {"from":"r","to":"a","label":{"en":"5 passages","ko":"문단 5개"},"reply":true},
+  {"from":"a","to":"m","label":"generate(q, passages)"},
+  {"from":"m","to":"a","label":{"en":"answer","ko":"답"},"reply":true},
+  {"from":"a","to":"c","label":"200 OK","reply":true}
+ ]}</viz>

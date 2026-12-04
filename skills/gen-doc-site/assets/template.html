@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="@@HTML_LANG@@" data-theme="system" data-width="standard">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="gen-doc-site">
+<title>@@TITLE@@</title>
+<script>
+/* Apply the saved theme, width and sidebar state before the first paint. */
+(function () {
+  var d = document.documentElement, q = new URLSearchParams(location.search);
+  function get(k) { try { return localStorage.getItem('docsite.' + k); } catch (e) { return null; } }
+  var t = q.get('theme') || get('theme');
+  if (t === 'light' || t === 'dark' || t === 'system') d.setAttribute('data-theme', t);
+  var w = q.get('width') || get('width');
+  if (w === 'standard' || w === 'wide' || w === 'full') d.setAttribute('data-width', w);
+  var c = q.get('cvd') || get('cvd');
+  if (c === 'on') d.classList.add('cvd');
+  var sb = get('sidebar');
+  if (sb === 'collapsed' || (sb === null && window.innerWidth < 900)) d.classList.add('sb-collapsed');
+  var sw = parseInt(get('sidebar-width'), 10);
+  if (sw >= 180 && sw <= 640) d.style.setProperty('--sb-w', sw + 'px');
+  var f = parseInt(q.get('font') || get('font'), 10);
+  if (f >= 50 && f <= 200) d.style.setProperty('--fs', String(f / 100));
+  if ((q.get('wrap') || get('wrap')) === 'on') d.classList.add('wrap');
+})();
+</script>
+<style>
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<a class="skip" href="#content" data-i18n="skip">Skip to content</a>
+<header class="topbar" id="topbar">
+  <div class="brand"><a href="#top" id="brand">@@BRAND@@</a></div>
+  <div class="search" id="search" role="search">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" data-i18n-attr="placeholder:searchPh,aria-label:search">
+    <kbd aria-hidden="true">/</kbd>
+    <span class="q-count" id="q-count" aria-hidden="true"></span>
+    <button class="q-clear" id="q-clear" type="button" data-i18n-attr="aria-label:clear,title:clear"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="seg" id="scope" role="radiogroup" data-i18n-attr="aria-label:scope">
+      <button type="button" role="radio" data-scope="page" aria-checked="true" data-i18n="scopePage" data-i18n-attr="title:scopePageT"></button>
+      <button type="button" role="radio" data-scope="section" aria-checked="false" data-i18n="scopeSection" data-i18n-attr="title:scopeSectionT"></button>
+    </div>
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <div class="tools">
+    <button class="ibtn" id="btn-top" type="button" data-i18n-attr="aria-label:top,title:top"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg></button>
+    <button class="ibtn" id="btn-width" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><g data-w="standard"><rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 9v6M20 9v6"/></g><g data-w="wide"><rect x="4.5" y="4" width="15" height="16" rx="1.5"/><path d="M1.8 10v4M22.2 10v4"/></g><g data-w="full"><rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M6 12h4M14 12h4M8 10l-2 2 2 2M16 10l2 2-2 2"/></g></svg></button>
+    <div class="seg icons" id="theme" role="radiogroup" data-i18n-attr="aria-label:theme">
+      <button type="button" role="radio" data-theme-btn="system" data-i18n-attr="aria-label:themeSystem,title:themeSystem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+      <button type="button" role="radio" data-theme-btn="light" data-i18n-attr="aria-label:themeLight,title:themeLight"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" role="radio" data-theme-btn="dark" data-i18n-attr="aria-label:themeDark,title:themeDark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+    </div>
+    <button class="ibtn" id="btn-font" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="font-pop" data-i18n-attr="aria-label:fontSize,title:fontSize"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18 8 6l5 12M4.8 14h6.4M15 18l3-7.5 3 7.5M16 16h4"/></svg></button>
+    <button class="ibtn" id="btn-cvd" type="button" aria-pressed="false" data-i18n-attr="aria-label:cvd,title:cvd"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 9v6" stroke-width="1.4"/></svg></button>
+    <div class="pop-anchor" id="code-anchor" hidden>
+      <button class="ibtn" id="btn-code" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="code-pop" data-i18n-attr="aria-label:codeView,title:codeView"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></button>
+    </div>
+    <button class="ibtn lang-btn" id="btn-lang" type="button" hidden></button>
+    <button class="ibtn help-btn" id="btn-help" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="help-pop" data-i18n-attr="aria-label:help,title:help">?</button>
+  </div>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar" data-i18n-attr="aria-label:outline">
+    <div class="sb-head"><span data-i18n="outline"></span><button class="ibtn" id="sb-collapse" type="button" data-i18n-attr="aria-label:collapse,title:collapse"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15.5 10l-2 2 2 2"/></svg></button></div>
+    <ol class="outline" id="outline"></ol>
+    <div class="sb-resize" id="sb-resize" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="180" aria-valuemax="640" data-i18n-attr="aria-label:resize,title:resize"></div>
+  </nav>
+  <div class="rail" id="rail">
+    <button class="ibtn" id="sb-expand" type="button" data-i18n-attr="aria-label:expand,title:expand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13.5 10l2 2-2 2"/></svg></button>
+    <button class="ibtn" id="rail-outline" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="outline-pop" data-i18n-attr="aria-label:outline,title:outline"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M13 18h7"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="8.5" cy="18" r="1"/></svg></button>
+  </div>
+  <div class="pop outline-pop" id="outline-pop" role="dialog" hidden data-i18n-attr="aria-label:outline">
+    <div class="sb-head"><span data-i18n="outline"></span></div>
+    <ol class="outline" id="outline-2"></ol>
+  </div>
+  <main id="content" tabindex="-1">
+    <article class="page" id="top">
+      <header class="doc-head">
+@@HEADER@@
+      </header>
+@@CONTENT@@
+      <section class="doc-section glossary" id="glossary" hidden>
+        <h2 data-i18n="glossary"></h2>
+        <dl id="glossary-list"></dl>
+      </section>
+    </article>
+  </main>
+</div>
+<div class="floats">
+  <div class="pop floating" id="font-pop" role="dialog" hidden data-i18n-attr="aria-label:fontSize">
+    <div class="pop-head"><h3 data-i18n="fontSize"></h3><button class="ibtn pop-close" type="button" data-close data-i18n-attr="aria-label:close,title:close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="font-row">
+      <button class="sbtn" id="font-dec" type="button" data-i18n-attr="aria-label:fontDec,title:fontDec"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <input type="range" id="font-range" min="50" max="200" step="5" data-i18n-attr="aria-label:fontSize">
+      <button class="sbtn" id="font-inc" type="button" data-i18n-attr="aria-label:fontInc,title:fontInc"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="font-row" style="margin-top:10px">
+      <label class="font-num"><input id="font-num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" data-i18n-attr="aria-label:fontPct"><span>%</span></label>
+      <button class="sbtn" id="font-reset" type="button" style="margin-left:auto;gap:6px" data-i18n-attr="title:reset"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span data-i18n="reset"></span></button>
+    </div>
+  </div>
+  <div class="pop floating" id="code-pop" role="dialog" hidden data-i18n-attr="aria-label:codeView">
+    <div class="pop-head"><h3 data-i18n="codeView"></h3><button class="ibtn pop-close" type="button" data-close data-i18n-attr="aria-label:close,title:close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="toggles">
+      <button class="toggle" type="button" data-toggle="wrap" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5"/></svg><span data-i18n="wrap"></span><span class="sw" aria-hidden="true"></span></button>
+      <button class="toggle" type="button" data-toggle="split" aria-pressed="false" data-diff-only><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span data-i18n="split"></span><span class="sw" aria-hidden="true"></span></button>
+      <button class="toggle" type="button" data-toggle="full" aria-pressed="false" data-diff-only><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span data-i18n="full"></span><span class="sw" aria-hidden="true"></span></button>
+      <button class="toggle" type="button" data-toggle="ws" aria-pressed="false" data-diff-only><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v4h16v-4"/></svg><span data-i18n="ws"></span><span class="sw" aria-hidden="true"></span></button>
+    </div>
+  </div>
+  <div class="pop floating help-pop" id="help-pop" role="dialog" hidden data-i18n-attr="aria-label:help">
+    <div class="pop-head"><h3 data-i18n="shortcuts"></h3><button class="ibtn pop-close" type="button" data-close data-i18n-attr="aria-label:close,title:close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <dl class="keys" id="help-keys"></dl>
+  </div>
+</div>
+<div class="dtip" id="tip" role="tooltip" hidden></div>
+<div class="sr-only" id="live" aria-live="polite"></div>
+<script type="application/json" id="site-data">@@SITE_JSON@@</script>
+<script>
+/*@@VENDOR@@*/
+</script>
+<script>
+/*@@JS@@*/
+</script>
+</body>
+</html>

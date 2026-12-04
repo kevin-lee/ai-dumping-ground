@@ -1,0 +1,22 @@
+<h2><span lang="en">Implementation</span><span lang="ko">구현</span></h2>
+<p lang="en">The retriever asks the ANN index for more passages than it needs, removes weak ones, and reranks the rest.</p>
+<p lang="ko">검색기는 ANN 인덱스에 필요한 수보다 많은 문단을 요청하고, 약한 문단을 제거한 다음 나머지를 재정렬합니다.</p>
+<diff-block lang="python" before="code/retrieve_v1.py" after="code/retrieve_v2.py" title="retrieve.py"></diff-block>
+<div class="tabs">
+  <div role="tablist"><button role="tab">Python</button><button role="tab">Shell</button></div>
+  <div role="tabpanel">
+<code-block lang="python" title="client.py">
+import requests
+
+resp = requests.post("https://api.example.com/ask", json={"q": "What is RAG?"})
+print(resp.json()["answer"])  # an answer with sources
+</code-block>
+  </div>
+  <div role="tabpanel">
+<code-block lang="bash">
+curl -s https://api.example.com/ask -d '{"q": "What is RAG?"}' | jq -r .answer
+</code-block>
+  </div>
+</div>
+<p lang="en">See <a href="#sequence">the request steps</a> for the order of the calls.</p>
+<p lang="ko">호출 순서는 <a href="#sequence">요청 단계</a>를 보세요.</p>
