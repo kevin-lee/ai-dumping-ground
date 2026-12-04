@@ -4,7 +4,7 @@ gen-doc-site - single-page HTML documentation site with a fixed, reusable UI
 USAGE
   /gen-doc-site <what the site explains, paths, URLs>
   /gen-doc-site <...> short-name=<name>
-  /gen-doc-site <...> bilingual | multilingual | lang-mode [languages] [hide]
+  /gen-doc-site <...> bilingual | multilingual | lang-mode[:on] [languages] [hide | hidden]
   /gen-doc-site update <short-name> <what to change>
   /gen-doc-site --help
 
@@ -18,8 +18,10 @@ ARGUMENTS
                         languages are named, the skill asks for them. The primary
                         language is the one you write the request in, else the
                         skill asks.
-  hide                  Show the language button only when the address has
-                        ?lang-mode=on.
+  hide, hidden          With the words above, in any position: show the language
+                        button only when the address has ?lang-mode=on.
+                          /gen-doc-site lang-mode:on English, Korean hide
+                          /gen-doc-site hidden multilingual
   LANGUAGE BUTTON       2 languages: a click switches (EN / 한).
                         3 languages: a click goes to the next one, dots show where.
                         4 or more: a click or l opens a menu with native names.
