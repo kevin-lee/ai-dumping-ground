@@ -31,7 +31,7 @@
       unchanged: '{n} unchanged lines', same: 'No differences', total: 'Total', stepOf: 'Step {i} of {n}',
       close: 'Close', help: 'Keyboard shortcuts', shortcuts: 'Keyboard shortcuts', copyOld: 'Copy the original code', copyNew: 'Copy the new code', oldCode: 'Original', newCode: 'New',
       kSearch: 'Search', kOutline: 'Collapse or expand the outline', kCvd: 'Color vision deficiency colors', kCode: 'Show or hide the Code view settings',
-      kFont: 'Show or hide the zoom settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus, else the last one opened', kZoomKeys: 'Zoom panel', kZoomStep: 'Zoom out, zoom in', kZoomReset: 'Reset the zoom to 100%',
+      kFont: 'Show or hide the zoom settings', kWidth: 'Change the page width', kTop: 'Move to top', kLang: 'Change the language', kLangMenu: 'Open or close the language menu', kHelp: 'Show or hide this list', kEsc: 'Close the pop-up that has the focus, else the last one opened', kZoomKeys: 'Zoom panel', kZoomStep: 'Zoom out, zoom in', kZoomReset: 'Reset the zoom to 100%',
       on: 'on', off: 'off', theme_set: 'Theme: {v}', width_set: 'Page width: {v}', font_set: 'Zoom: {v}%', lang_set: 'Language: {v}'
     },
     ko: {
@@ -50,7 +50,7 @@
       unchanged: '변경 없는 {n}줄', same: '차이 없음', total: '합계', stepOf: '{n}단계 중 {i}단계',
       close: '닫기', help: '단축키', shortcuts: '단축키', copyOld: '원래 코드 복사', copyNew: '새 코드 복사', oldCode: '원래', newCode: '새 코드',
       kSearch: '검색', kOutline: '목차 접기 또는 펼치기', kCvd: '색각 이상 색상', kCode: '코드 보기 설정 보이기 또는 숨기기',
-      kFont: '확대/축소 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기, 없으면 마지막에 연 팝업 닫기', kZoomKeys: '확대/축소 패널', kZoomStep: '축소, 확대', kZoomReset: '100%로 초기화',
+      kFont: '확대/축소 설정 보이기 또는 숨기기', kWidth: '페이지 너비 바꾸기', kTop: '맨 위로', kLang: '언어 바꾸기', kLangMenu: '언어 메뉴 열기 또는 닫기', kHelp: '이 목록 보이기 또는 숨기기', kEsc: '포커스가 있는 팝업 닫기, 없으면 마지막에 연 팝업 닫기', kZoomKeys: '확대/축소 패널', kZoomStep: '축소, 확대', kZoomReset: '100%로 초기화',
       on: '켜짐', off: '꺼짐', theme_set: '테마: {v}', width_set: '페이지 너비: {v}', font_set: '확대/축소: {v}%', lang_set: '언어: {v}'
     }
   };
@@ -119,17 +119,35 @@
   }
   function langName(code) { var l = LANGS.filter(function (x) { return x.code === code; })[0]; return l ? l.name : code; }
   function nextLang() { var i = LANGS.findIndex(function (l) { return l.code === state.lang; }); return LANGS[(i + 1) % LANGS.length].code; }
+  // The language button morphs its label. 2 languages: a click switches. 3 languages: a click goes to the next one,
+  // and dots under the label show the position. 4 or more: a click opens a menu with the native names.
+  // The labels use "<code>-x-ui" as lang, so the right font shows and the language CSS does not hide them.
+  var LANG_MODE = LANGS.length >= 4 ? 'menu' : LANGS.length === 3 ? 'dots' : 'toggle';
+  var langMenu = null, langItems = [];
   function syncLangBtn() {
     if (langBtn.hidden) return;
-    var n = nextLang();
-    langBtn.setAttribute('aria-label', tIn(state.lang, 'lang') + ': ' + langName(state.lang) + ' → ' + langName(n));
-    langBtn.title = langBtn.getAttribute('aria-label');
+    var label = tIn(state.lang, 'lang') + ': ' + langName(state.lang) + (LANG_MODE === 'menu' ? '' : ' \u2192 ' + langName(nextLang()));
+    langBtn.setAttribute('aria-label', label); langBtn.title = label;
+    if (LANG_MODE === 'dots') qsa('.lang-dots i', langBtn).forEach(function (d, i) { d.classList.toggle('on', LANGS[i].code === state.lang); });
+    langItems.forEach(function (it) { it.setAttribute('aria-checked', String(it.getAttribute('data-code') === state.lang)); });
   }
   var showLangBtn = LANGS.length > 1 && (SITE.langButton !== 'param' || params.get('lang-mode') === 'on');
   if (showLangBtn) {
     langBtn.hidden = false;
-    langBtn.innerHTML = '<span class="lstack">' + LANGS.map(function (l) { return '<span data-l="' + l.code + '">' + esc(l.label) + '</span>'; }).join('') + '</span>';
-    langBtn.addEventListener('click', function () { applyLang(nextLang()); });
+    langBtn.innerHTML = '<span class="lstack">' + LANGS.map(function (l) { return '<span data-l="' + l.code + '" lang="' + l.code + '-x-ui">' + esc(l.label) + '</span>'; }).join('') + '</span>' +
+      (LANG_MODE === 'dots' ? '<span class="lang-dots" aria-hidden="true">' + LANGS.map(function () { return '<i></i>'; }).join('') + '</span>' : '');
+    langBtn.classList.add('mode-' + LANG_MODE);
+    if (LANG_MODE === 'menu') {
+      var anchor = doc.createElement('span'); anchor.className = 'pop-anchor';
+      langBtn.parentNode.insertBefore(anchor, langBtn); anchor.appendChild(langBtn);
+      langMenu = doc.createElement('div'); langMenu.className = 'pop lang-menu'; langMenu.id = 'lang-menu'; langMenu.setAttribute('role', 'menu'); langMenu.hidden = true;
+      langMenu.innerHTML = LANGS.map(function (l) {
+        return '<button type="button" role="menuitemradio" data-code="' + l.code + '"><span class="lm-code" lang="' + l.code + '-x-ui">' + esc(l.label) + '</span><span class="lm-name" lang="' + l.code + '-x-ui">' + esc(l.name) + '</span><span class="lm-chk" aria-hidden="true">\u2713</span></button>';
+      }).join('');
+      anchor.appendChild(langMenu);
+      langItems = qsa('button', langMenu);
+      langBtn.setAttribute('aria-haspopup', 'menu'); langBtn.setAttribute('aria-expanded', 'false'); langBtn.setAttribute('aria-controls', 'lang-menu');
+    } else langBtn.addEventListener('click', function () { applyLang(nextLang()); });
   }
 
   // ---------- Theme, width, color vision deficiency ----------
@@ -215,10 +233,11 @@
       pops.forEach(function (o) { if (o !== p && !(o.floating && floating)) o.close(false); });
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
       if (floating && !pop.dataset.moved) placeFloating(p);
-      if (onOpen) onOpen();
+      var focused = onOpen ? onOpen() === true : false; // onOpen returns true when it set the focus itself
       opened = opened.filter(function (o) { return o !== p; }).concat([p]);
       // A floating panel takes the focus itself, so Escape and its keys work at once and no control changes by accident.
-      if (floating && !focusIn) { pop.tabIndex = -1; pop.focus({ preventScroll: true }); }
+      if (focused) { /* done */ }
+      else if (floating && !focusIn) { pop.tabIndex = -1; pop.focus({ preventScroll: true }); }
       else { var f = pop.querySelector('input, button:not([disabled]):not([data-close]), a[href]'); if (f) f.focus(); }
     };
     p.close = function (focusBtn) {
@@ -264,6 +283,21 @@
     });
   }
   var fontPopup = popup(fontBtn, fontPop, null, true);
+  var langPopup = langMenu ? popup(langBtn, langMenu, function () {
+    var it = langItems.filter(function (x) { return x.getAttribute('data-code') === state.lang; })[0];
+    if (it) { it.focus(); return true; }
+  }) : null;
+  if (langMenu) {
+    langMenu.addEventListener('click', function (e) {
+      var it = e.target.closest('button[data-code]'); if (!it) return;
+      langPopup.close(true); applyLang(it.getAttribute('data-code'));
+    });
+    langMenu.addEventListener('keydown', function (e) {
+      var i = langItems.indexOf(doc.activeElement), n = langItems.length;
+      var to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (to >= 0) { e.preventDefault(); langItems[to].focus(); }
+    });
+  }
   var codePopup = popup($('btn-code'), $('code-pop'), null, true);
   var helpPopup = popup($('btn-help'), $('help-pop'), renderHelp, true);
   doc.addEventListener('pointerdown', function (e) {
@@ -792,7 +826,7 @@
       { key: 'z', label: 'kFont', run: function () { fontPopup.toggle(false); } },
       { key: 'w', label: 'kWidth', run: function () { widthBtn.click(); } },
       { key: 't', label: 'kTop', run: function () { $('btn-top').click(); } },
-      { key: 'l', label: 'kLang', run: function () { langBtn.click(); }, when: function () { return !langBtn.hidden; } },
+      { key: 'l', label: LANG_MODE === 'menu' ? 'kLangMenu' : 'kLang', run: function () { if (langPopup) langPopup.toggle(true); else langBtn.click(); }, when: function () { return !langBtn.hidden; } },
       { key: '?', label: 'kHelp', run: function () { helpPopup.toggle(false); } }
     ];
     return list.filter(function (k) { return !k.when || k.when(); });

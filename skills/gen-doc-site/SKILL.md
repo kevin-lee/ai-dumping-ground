@@ -17,16 +17,28 @@ The text after `/gen-doc-site` may contain, in any order:
 - `--help` or `help`: print `references/help.md` (the fenced block, without the fence) and stop. Make no other tool call.
 - `update <short-name>`: change an existing site. Find its source (step 2), edit it, build and check. Skip the intake unless the request is unclear.
 - `short-name=<name>`: lowercase letters, digits and `-`.
-- `bilingual=<Language>` followed by `show` or `hide`. Without a mode word it is `show`. `hide` sets `"langButton": "param"`, so the button shows only with `?lang-mode=on`. Map the language to a code (`Korean` → `ko`, `Japanese` → `ja`, `Chinese` → `zh`, `French` → `fr`, `German` → `de`, `Spanish` → `es`). Without `bilingual=` the site is English only, unless the user asks for languages in the prompt.
+- Languages (see "Languages" below).
 - Everything else is the subject: what the site explains, and paths, URLs or notes to read.
+
+### Languages
+
+A site has one language unless the user asks for more. Never ask whether the user wants more than one language.
+
+- More than one language is on only when the prompt asks for it: a word such as `bilingual`, `bi-lingual`, `multilingual`, `multi-lingual`, `lang-mode` or `lang-mode:on`, a form such as `bilingual=Korean`, or a request in words such as "support both English and Korean" or "in English, Korean and Japanese".
+- The languages are the ones the prompt names. When the prompt turns more languages on but names none, or names only one, ask which languages (question 3 of the intake).
+- The primary language (the first in `languages`, the default) is the language the user writes the request in. When the prompt names the languages in an order with a word such as "primary", "main" or "default", follow it. When the request does not show it (for example `/gen-doc-site bilingual Korean English` with no other text), ask (question 4 of the intake).
+- Hidden language button: when the prompt asks to hide the language feature (`hide`, "hide the language button"), set `"langButton": "param"`. The button then shows only with `?lang-mode=on`. Else the button shows.
+- Codes: `English` → `en`, `Korean` → `ko`, `Japanese` → `ja`, `Chinese` → `zh` (`zh-Hans` and `zh-Hant` when the site has both scripts), `French` → `fr`, `German` → `de`, `Spanish` → `es`.
+- The button morphs between short labels (`EN`, `한`, `日`, `简`). 2 languages: a click switches. 3 languages: a click goes to the next language, and dots show the position. 4 or more: a click or `l` opens a menu with the native names.
 
 ## 1. Intake
 
-Ask only what the prompt and the arguments do not answer, in one `AskUserQuestion` call with up to three questions, before you read sources:
+Ask only what the prompt and the arguments do not answer, in one `AskUserQuestion` call with up to four questions, before you read sources:
 
 1. **Subject** (only when no subject is given).
 2. **Short name** (only when not given): propose 2 or 3 names from the subject, such as `rag-pipeline`. The user can type another.
-3. **Languages** (only when the prompt does not say): "English only", "English and Korean, language button shown", "English and Korean, language button only with `?lang-mode=on`".
+3. **Languages** (only when the prompt turns more languages on and does not name at least two): "Which languages should the site have?" Options: 2 or 3 likely sets from the context, such as "English and Korean". The user can type another set.
+4. **Primary language** (only when more languages are on and the request does not show the primary language): "Which language is the primary one?" Options: the languages of the site.
 
 ## 2. Output location
 

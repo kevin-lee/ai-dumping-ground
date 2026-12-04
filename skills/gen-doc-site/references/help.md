@@ -4,16 +4,25 @@ gen-doc-site - single-page HTML documentation site with a fixed, reusable UI
 USAGE
   /gen-doc-site <what the site explains, paths, URLs>
   /gen-doc-site <...> short-name=<name>
-  /gen-doc-site <...> bilingual=<Language> [show|hide]
+  /gen-doc-site <...> bilingual | multilingual | lang-mode [languages] [hide]
   /gen-doc-site update <short-name> <what to change>
   /gen-doc-site --help
 
 ARGUMENTS
   short-name=<name>     Folder and file name (lowercase letters, digits, -).
                         When omitted, the intake proposes one.
-  bilingual=<Language>  Add a second language after English. show (default) shows
-                        the language button (EN / 한). hide shows it only when the
-                        address has ?lang-mode=on.
+  bilingual, multilingual, bi-lingual, multi-lingual, lang-mode, lang-mode:on,
+  or words such as "support both English and Korean"
+                        Turn on more than one language. Without them the site
+                        has one language, and the skill does not ask. When no
+                        languages are named, the skill asks for them. The primary
+                        language is the one you write the request in, else the
+                        skill asks.
+  hide                  Show the language button only when the address has
+                        ?lang-mode=on.
+  LANGUAGE BUTTON       2 languages: a click switches (EN / 한).
+                        3 languages: a click goes to the next one, dots show where.
+                        4 or more: a click or l opens a menu with native names.
   update <short-name>   Change an existing site: edit its source and build again.
   --help                Print this help and stop.
 
@@ -47,7 +56,7 @@ WHAT THE PAGE HAS
 SHORTCUTS (not while you type in a text box)
   /  search           [  collapse or expand the outline    v  color vision deficiency colors
   c  Code view panel  z  zoom panel                         w  page width
-  t  move to top      l  language (only when the button shows)   ?  this list
+  t  move to top      l  next language, or the language menu with 4 or more   ?  this list
   Esc  close the pop-up that has the focus, else the last one opened
   In the zoom panel:  <- and ->  zoom out and in by 10%    r  reset to 100%
 

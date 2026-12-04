@@ -48,5 +48,16 @@ if ! node "$SKILL/scripts/build.mjs" --source "$TMP/param" --out "$TMP/site/para
   echo "FAIL: build of the param example"; fails=$((fails + 1))
 fi
 
+# The same example with 3 languages (cycle with dots) and 5 languages (menu). The added languages have no text.
+for v in "three:en,ko,ja" "five:en,ko,ja,zh-Hans,fr"; do
+  name=${v%%:*}; langs=${v#*:}
+  mkdir -p "$TMP/$name"
+  cp -R "$SKILL/assets/example/source/." "$TMP/$name/"
+  node -e 'const f=process.argv[1], j=JSON.parse(require("fs").readFileSync(f,"utf8")); j.languages=process.argv[2].split(","); require("fs").writeFileSync(f, JSON.stringify(j))' "$TMP/$name/site.json" "$langs"
+  if ! node "$SKILL/scripts/build.mjs" --source "$TMP/$name" --out "$TMP/site/$name.html" --no-highlight >/dev/null 2>&1; then
+    echo "FAIL: build of the $name example"; fails=$((fails + 1))
+  fi
+done
+
 if uv run --quiet "$REPO/scripts/skills/test_gen_doc_site.py" "$TMP/site/example.html" "$TMP/shots"; then :; else fails=$((fails + 1)); fi
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails test group(s) failed"; exit 1; fi

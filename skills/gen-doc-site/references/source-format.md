@@ -28,7 +28,8 @@ source/
 
 - `id`: the short name. Lowercase letters, digits and `-`. It is also the folder name and the file name.
 - A localized value is a plain string (the same in every language) or an object keyed by language code. `subtitle` and `meta` may contain inline HTML.
-- `languages`: the first one is the default. Known codes get a label (`en` → `EN`, `ko` → `한`, `ja` → `日`, `zh` → `中`, and others). Use `{ "code": "en", "label": "EN", "name": "English" }` to set your own.
+- `languages`: the first one is the primary language and the default. Known codes get a short label and a native name (`en` → `EN`, `ko` → `한`, `ja` → `日`, `zh` → `中`, `zh-Hans` → `简`, `zh-Hant` → `繁`, `fr` → `FR`, and others). Use `{ "code": "en", "label": "EN", "name": "English" }` to set your own. Keep a label to 1 character or 2 capital letters.
+- The language button morphs between the labels. 2 languages: a click switches. 3 languages: a click goes to the next language, and dots under the label show the position. 4 or more: a click opens a menu with the label and the native name of each language. `l` goes to the next language, or opens and closes the menu.
 - `langButton`: `"show"` (default) shows the language button. `"param"` hides it unless the address has `?lang-mode=on`. Use `"param"` only when the user asks to hide the language feature. `?lang=<code>` opens a language directly.
 - `sections` (optional): an array of file names that sets the order. Without it, the build uses every `.html` file in `sections/`, sorted by name.
 

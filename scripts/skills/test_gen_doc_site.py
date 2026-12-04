@@ -263,6 +263,58 @@ with sync_playwright() as p:
     pg.fill("#q", "")
     check("no script errors after the checks", not errors, errors)
 
+    # 3 languages: a click goes to the next language, dots show the position.
+    three = page_path.with_name("three.html")
+    if three.exists():
+        tp = ctx.new_page()
+        tp.goto(three.as_uri()); tp.wait_for_timeout(300)
+        check("3 languages: the button has 3 dots", tp.locator("#btn-lang .lang-dots i").count() == 3)
+        langs = []
+        for _ in range(3):
+            tp.click("#btn-lang"); tp.wait_for_timeout(50)
+            langs.append(tp.get_attribute("html", "data-lang"))
+        check("3 languages: clicks go through every language and back", langs == ["ko", "ja", "en"], langs)
+        dot = tp.locator("#btn-lang .lang-dots i.on")
+        check("3 languages: one dot marks the active language", dot.count() == 1 and tp.evaluate("[...document.querySelectorAll('#btn-lang .lang-dots i')].findIndex(i => i.classList.contains('on'))") == 0)
+        tp.locator("body").click(position={"x": 700, "y": 700})
+        tp.keyboard.press("l")
+        check("3 languages: l goes to the next language", tp.get_attribute("html", "data-lang") == "ko")
+        tp.close()
+    # 4 or more languages: a click or l opens a menu.
+    five = page_path.with_name("five.html")
+    if five.exists():
+        fp = ctx.new_page()
+        ferr = []
+        fp.on("pageerror", lambda e: ferr.append(str(e)))
+        fp.goto(five.as_uri()); fp.wait_for_timeout(300)
+        before = fp.locator("#btn-lang").bounding_box()
+        fp.click("#btn-lang")
+        check("5 languages: a click opens the language menu", fp.is_visible("#lang-menu") and fp.locator("#lang-menu button").count() == 5)
+        check("5 languages: the menu shows native names", "简体中文" in fp.locator("#lang-menu").inner_text())
+        fp.click('#lang-menu button[data-code="ja"]')
+        check("5 languages: a choice changes the language and closes the menu", fp.get_attribute("html", "data-lang") == "ja" and not fp.is_visible("#lang-menu"))
+        after = fp.locator("#btn-lang").bounding_box()
+        check("5 languages: the button keeps its place and size", before == after, (before, after))
+        fp.locator("body").click(position={"x": 700, "y": 700})
+        fp.keyboard.press("l")
+        check("5 languages: l opens the menu", fp.is_visible("#lang-menu"))
+        fp.keyboard.press("ArrowDown")
+        fp.keyboard.press("Enter")
+        check("5 languages: arrow keys and Enter choose", fp.get_attribute("html", "data-lang") == "zh-Hans", fp.get_attribute("html", "data-lang"))
+        fp.keyboard.press("l")
+        check("5 languages: l opens the menu again", fp.is_visible("#lang-menu"))
+        fp.keyboard.press("l")
+        check("5 languages: l closes the menu", not fp.is_visible("#lang-menu"))
+        fp.keyboard.press("l"); fp.keyboard.press("Escape")
+        check("5 languages: Esc closes the menu", not fp.is_visible("#lang-menu"))
+        fp.click("#btn-help")
+        check("5 languages: help says l opens the menu", any(w in fp.locator("#help-keys").inner_text() for w in ["menu", "메뉴"]))
+        if shots:
+            fp.click("#help-pop [data-close]"); fp.click("#btn-lang"); fp.wait_for_timeout(100)
+            fp.screenshot(path=str(shots / "lang-menu.png"))
+        check("5 languages: no script errors", not ferr, ferr)
+        fp.close()
+
     # Without lang-mode=on, a site with "langButton": "param" has no language button and no l shortcut.
     hidden_src = page_path.with_name("param.html")
     if hidden_src.exists():
