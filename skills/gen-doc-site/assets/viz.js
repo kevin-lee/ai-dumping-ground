@@ -90,6 +90,8 @@
     head.innerHTML = '<div class="viz-title"></div><div class="viz-acts"></div>';
     fig.appendChild(head);
     var F = { fig: fig, spec: spec, head: head, title: head.firstChild, acts: head.lastChild, fid: fig.id, hidden: {} };
+    // Step buttons go above the figure, so the description below can change height without moving them.
+    if (opts.steps) { F.steps = doc.createElement('div'); F.steps.className = 'viz-steps'; fig.appendChild(F.steps); }
     if (opts.legend) { F.legend = doc.createElement('div'); F.legend.className = 'legend'; fig.appendChild(F.legend); }
     F.plot = doc.createElement('div'); F.plot.className = 'viz-plot'; fig.appendChild(F.plot);
     if (opts.table) {
@@ -102,7 +104,6 @@
       F.tableBtn = tb; F.acts.appendChild(tb);
     }
     if (opts.detail) { F.detail = doc.createElement('div'); F.detail.className = 'viz-detail'; F.detail.setAttribute('aria-live', 'polite'); fig.appendChild(F.detail); }
-    if (opts.steps) { F.steps = doc.createElement('div'); F.steps.className = 'viz-steps'; fig.appendChild(F.steps); }
     F.cap = doc.createElement('figcaption'); fig.appendChild(F.cap);
     F.labels = function () {
       F.title.textContent = L(spec.title); F.title.hidden = !spec.title;
@@ -565,13 +566,28 @@
     var spec = F.spec, actors = spec.actors || [], msgs = spec.messages || [];
     var idx = {}; actors.forEach(function (a, i) { idx[a.id] = i; });
     F.fig.classList.add('seq');
+    // Side panel: when the step buttons, the diagram and the description do not fit in the window together,
+    // the buttons and the description move right of the diagram and stay on screen while the diagram scrolls (class `split`).
+    var body = doc.createElement('div'); body.className = 'seq-body';
+    F.fig.insertBefore(body, F.plot); body.appendChild(F.plot);
+    var side = doc.createElement('div'); side.className = 'seq-side'; body.appendChild(side);
+    side.appendChild(F.steps); side.appendChild(F.detail);
+    var narrowMq = window.matchMedia('(max-width: 900px)'), printMq = window.matchMedia('print');
     var step = -1, timer = 0;
     F.labels();
     F.steps.innerHTML = btn('', 'data-a="prev"') + btn('', 'data-a="play"') + btn('', 'data-a="next"') + btn('', 'data-a="all"') + '<span class="count"></span>';
-    function draw() {
+    function topbarH() { return parseFloat(getComputedStyle(root).getPropertyValue('--topbar-h')) || 56; }
+    function render() {
       var W0 = Math.max(320, F.plot.clientWidth), px = 12;
-      var minCol = Math.max.apply(null, actors.map(function (a) { return textW(L(a.label), 13, 600) + 28; }).concat(msgs.map(function (m) { return textW(L(m.label), px) / Math.max(1, Math.abs((idx[m.to] || 0) - (idx[m.from] || 0))) + 30; })).concat([110]));
+      var minCol = Math.max.apply(null, actors.map(function (a) { return textW(L(a.label), 13, 600) + 18; }).concat(msgs.filter(function (m) { return m.from !== m.to; }).map(function (m) { return textW(L(m.label), px) / Math.abs((idx[m.to] || 0) - (idx[m.from] || 0)) + 30; })).concat([110]));
       var colW = Math.max(minCol, (W0 - 20) / actors.length), W = colW * actors.length + 20;
+      // A self-message label starts right of its lifeline. Widen the drawing when that label runs past the right edge.
+      // The last actor's self-message label goes left of its lifeline instead (see below).
+      msgs.forEach(function (m, k) {
+        var a = idx[m.from];
+        if (a == null || a !== idx[m.to] || a === actors.length - 1) return;
+        W = Math.max(W, 10 + colW * a + colW / 2 + 40 + textW((k + 1) + '. ' + L(m.label), px) + 12);
+      });
       var top = 44, rowH = 40, H = top + 20 + msgs.length * rowH + 50;
       var X = function (i) { return 10 + colW * i + colW / 2; };
       var fid = F.fid, html = [svgOpen(W, H, 'aria-label="' + esc(L(spec.title) || 'sequence') + '"')];
@@ -586,9 +602,10 @@
         var a = idx[m.from], b = idx[m.to], y = top + 22 + k * rowH, d, tx, anchor = 'middle';
         if (a == null || b == null) return;
         var cls = 'msg' + (m.reply ? ' reply' : '') + (step >= 0 && k > step ? ' future' : '') + (k === step ? ' cur' : '');
-        if (a === b) { d = 'M' + X(a) + ',' + (y - 6) + 'h34v16h-34'; tx = X(a) + 40; anchor = 'start'; }
+        var self = a === b, lastSelf = self && a === actors.length - 1, lw = self ? textW((k + 1) + '. ' + L(m.label), px) : 0;
+        if (self) { d = 'M' + X(a) + ',' + (y - 6) + 'h34v16h-34'; if (lastSelf) { tx = X(a) - 8; anchor = 'end'; } else { tx = X(a) + 40; anchor = 'start'; } }
         else { var dir = b > a ? 1 : -1; d = 'M' + (X(a) + dir * 2) + ',' + (y + 8) + 'L' + (X(b) - dir * 2) + ',' + (y + 8); tx = (X(a) + X(b)) / 2; }
-        html.push('<g class="' + cls + '" data-k="' + k + '" tabindex="0" role="button"><rect x="' + (Math.min(X(a), X(b)) - 4) + '" y="' + (y - 14) + '" width="' + (Math.abs(X(b) - X(a)) + (a === b ? 120 : 8)) + '" height="30" fill="transparent"/>' +
+        html.push('<g class="' + cls + '" data-k="' + k + '" tabindex="0" role="button"><rect x="' + (lastSelf ? X(a) - 12 - lw : Math.min(X(a), X(b)) - 4) + '" y="' + (y - 14) + '" width="' + (self ? 50 + lw : Math.abs(X(b) - X(a)) + 8) + '" height="30" fill="transparent"/>' +
           '<path d="' + d + '" marker-end="url(#' + fid + (k === step ? '-arh' : '-ar') + ')"/>' +
           '<text x="' + tx + '" y="' + (y + 2) + '" text-anchor="' + anchor + '"><tspan class="num">' + (k + 1) + '. </tspan>' + esc(L(m.label)) + '</text></g>');
       });
@@ -599,16 +616,40 @@
       svg.addEventListener('keydown', function (e) { var g = e.target.closest('.msg'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); stopPlay(); go(+g.getAttribute('data-k')); } });
       sync();
     }
+    function detailHTML(k) {
+      if (k < 0) return '<span class="hint">' + esc(L(spec.hint) || t('clickHint')) + '</span>';
+      var m = msgs[k], fa = actors[idx[m.from]], ta = actors[idx[m.to]];
+      return '<b>' + (k + 1) + '. ' + esc(L(fa.label)) + ' → ' + esc(L(ta.label)) + ': ' + esc(L(m.label)) + '</b>' + (m.note ? '<div>' + L(m.note) + '</div>' : '');
+    }
+    // Decide the layout. Measure the one-column layout (buttons, diagram, description) with the tallest description.
+    // Use the side panel only when that column is taller than the window below the top bar, because then a part of
+    // the description is off screen while the reader looks at the diagram. Return true when the layout changed.
+    function fit() {
+      var was = F.fig.classList.contains('split');
+      F.fig.classList.remove('split');
+      var on = false;
+      if (!narrowMq.matches && !printMq.matches && F.plot.firstChild) {
+        // Measure every description in one layout pass. The copy has no aria-live, so a screen reader reads nothing.
+        var probe = doc.createElement('div'); probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:' + F.detail.clientWidth + 'px';
+        probe.innerHTML = msgs.map(function (m, k) { return '<div class="viz-detail">' + detailHTML(k) + '</div>'; }).join('') + '<div class="viz-detail">' + detailHTML(-1) + '</div>';
+        side.appendChild(probe);
+        var maxH = 0; Array.prototype.forEach.call(probe.children, function (c) { maxH = Math.max(maxH, c.getBoundingClientRect().height); });
+        side.removeChild(probe);
+        var need = F.detail.getBoundingClientRect().top - F.steps.getBoundingClientRect().top + maxH;
+        on = need > innerHeight - topbarH();
+      }
+      F.fig.classList.toggle('split', on);
+      return on !== was;
+    }
+    function draw() { render(); if (fit()) render(); }
     function sync() {
       var bs = F.steps.querySelectorAll('button');
       bs[0].textContent = '← ' + t('prev'); bs[1].textContent = timer ? t('pause') : '▶ ' + t('play'); bs[2].textContent = t('nextStep') + ' →'; bs[3].textContent = t('all');
       F.steps.querySelector('.count').textContent = step >= 0 ? (step + 1) + ' / ' + msgs.length : '';
-      if (step >= 0) {
-        var m = msgs[step], fa = actors[idx[m.from]], ta = actors[idx[m.to]];
-        F.detail.innerHTML = '<b>' + (step + 1) + '. ' + esc(L(fa.label)) + ' → ' + esc(L(ta.label)) + ': ' + esc(L(m.label)) + '</b>' + (m.note ? '<div>' + L(m.note) + '</div>' : '');
-      } else F.detail.innerHTML = '<span class="hint">' + esc(L(spec.hint) || t('clickHint')) + '</span>';
+      F.detail.innerHTML = detailHTML(step);
     }
-    function go(i) {
+    function go(i, reveal) {
       step = i;
       var svg = F.plot.firstChild;
       svg.querySelectorAll('.msg').forEach(function (g) {
@@ -617,17 +658,33 @@
         g.querySelector('path').setAttribute('marker-end', 'url(#' + F.fid + (k === step ? '-arh)' : '-ar)'));
       });
       sync();
+      // A button or Play moves to a message that can be off screen. Scroll it into view.
+      // With the side panel, put the message in the middle of the window. Without it, the whole figure fits, so show all of it.
+      var cur = reveal && svg.querySelector('.msg.cur');
+      if (cur) {
+        var r = cur.getBoundingClientRect(), topBar = topbarH() + 16, behavior = reduceMotion ? 'auto' : 'smooth';
+        if (r.top < topBar || r.bottom > innerHeight - 16) {
+          if (F.fig.classList.contains('split')) scrollBy({ top: r.top - (topBar + innerHeight) / 2, behavior: behavior });
+          else body.scrollIntoView({ block: 'nearest', behavior: behavior });
+        }
+      }
     }
     function stopPlay() { if (timer) { clearInterval(timer); timer = 0; sync(); } }
     F.steps.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
-      if (a === 'prev') { stopPlay(); go(step <= 0 ? msgs.length - 1 : step - 1); }
-      else if (a === 'next') { stopPlay(); go(step >= msgs.length - 1 ? 0 : step + 1); }
+      if (a === 'prev') { stopPlay(); go(step <= 0 ? msgs.length - 1 : step - 1, true); }
+      else if (a === 'next') { stopPlay(); go(step >= msgs.length - 1 ? 0 : step + 1, true); }
       else if (a === 'all') { stopPlay(); go(-1); }
       else if (timer) stopPlay();
-      else { if (step >= msgs.length - 1) step = -1; go(step + 1); timer = setInterval(function () { if (step >= msgs.length - 1) stopPlay(); else go(step + 1); }, reduceMotion ? 3500 : 1800); sync(); }
+      else { if (step >= msgs.length - 1) step = -1; go(step + 1, true); timer = setInterval(function () { if (step >= msgs.length - 1) stopPlay(); else go(step + 1, true); }, reduceMotion ? 3500 : 1800); sync(); }
     });
+    // The window height decides the layout too. The ResizeObserver of the figure sees only width changes.
+    var rt = 0;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (fit()) render(); }, 100); });
+    // Print always uses one column.
+    window.addEventListener('beforeprint', function () { F.fig.classList.remove('split'); });
+    window.addEventListener('afterprint', function () { if (fit()) render(); });
     F.draw = function () { F.labels(); draw(); };
     draw();
   }
