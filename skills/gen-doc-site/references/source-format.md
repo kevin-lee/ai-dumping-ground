@@ -170,7 +170,11 @@ One value per category in each series. Use `horizontal` for long category names.
  ]}
 ```
 
-`reply: true` draws a dashed arrow. A message to the same actor draws a loop. The step buttons walk through the messages and show the `note`.
+`reply: true` draws a dashed arrow. A message to the same actor draws a loop. The step buttons walk through the messages and show the `note`. `hint` sets the text that shows before the reader selects a message.
+
+The step buttons are above the diagram and the description is below it. When the buttons, the diagram and the longest `note` do not fit in the window together, the buttons and the description move to a panel right of the diagram. The panel stays on screen while the reader scrolls the diagram, and Previous, Next and Play scroll the current message into view. Below 900px the figure always uses one column.
+
+The widest actor label sets the minimum column width (at least 110px). With the side panel, a diagram with 5 or more actors can scroll sideways in the standard page width. Keep actor labels short, and keep the number of actors small.
 
 ### timeline
 
