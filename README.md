@@ -12,6 +12,7 @@ aiskills install kevin-lee/ai-dumping-ground
   - [Migration from the old `.ai/` folder](#migration-from-the-old-ai-folder)
   - [centralize-ai-output](#centralize-ai-output)
   - [Tests](#tests)
+- [gen-doc-site token cost](#gen-doc-site-token-cost)
 - [Scripts](#scripts)
   - [Claude Code status line](#claude-code-status-line)
     - [Tests](#tests-1)
@@ -99,6 +100,10 @@ bash scripts/skills/test-gen-motion-graphics-check.sh
 ```
 bash scripts/skills/test-gen-doc-site.sh
 ```
+
+## gen-doc-site token cost
+
+With `gen-doc-site`, the fixed cost of the UI for one new site is about 9,000 input tokens (about $0.11), because the agent writes only the content. Without the skill, an agent must write the same UI from a prompt for each site. The skill saves about $2.60 to $21 for each site, so it pays for itself after 2 to 10 sites. [docs/gen-doc-site-token-cost/](docs/gen-doc-site-token-cost/README.md) has the method, the numbers, the limits and the scripts that read the Claude Code session logs.
 
 ## Scripts
 
