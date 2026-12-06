@@ -18,6 +18,8 @@ aiskills install kevin-lee/ai-dumping-ground
     - [Tests](#tests-1)
   - [Rule installer](#rule-installer)
     - [Tests](#tests-2)
+  - [metals-mcp setup](#metals-mcp-setup)
+    - [Tests](#tests-3)
 
 ## Skill output folder
 
@@ -226,3 +228,60 @@ bash scripts/rules/test-install-rule.sh
 ```
 
 Each check prints `PASS`, `FAIL` or `SKIP`, and the script exits with 1 if any check fails. Set `KEEP_TEST_DIR=1` to keep the temporary folder for inspection, or `SH_UNDER_TEST` to run the installer with a different shell (default: `/bin/sh`).
+
+### metals-mcp setup
+
+[setup-metals-mcp.sh](skills/setup-metals-mcp/scripts/setup-metals-mcp.sh) sets up metals-mcp for a Scala project, for the Claude Code CLI and for "Code" in the Claude Desktop app. It does the same job as the `setup-metals-mcp` skill, without an AI agent. The skill runs this script. Use it, for example, in the setup script of a new worktree, because a new worktree has no `.mcp.json`.
+
+Requirements: `bash` and `jq` on macOS or Linux. Running it from GitHub also needs `curl`. metals-mcp itself needs `metals-mcp` (`cs install metals-mcp`) and Java on `PATH`.
+
+Run it from GitHub in the project folder:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kevin-lee/ai-dumping-ground/main/skills/setup-metals-mcp/scripts/setup-metals-mcp.sh | bash
+```
+
+To give options, use `bash -s --`:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kevin-lee/ai-dumping-ground/main/skills/setup-metals-mcp/scripts/setup-metals-mcp.sh | bash -s -- --gitignore add
+```
+
+Or from a clone of this repository:
+
+```
+bash skills/setup-metals-mcp/scripts/setup-metals-mcp.sh --project /path/to/project
+```
+
+What it does:
+
+- Finds the project folder: the root of the Git repository or worktree of the current folder, or the current folder outside Git. `--project <dir>` sets it.
+- Writes `.claude/metals-mcp.sh` and makes it executable. This wrapper finds the project root from its own path and runs `metals-mcp --workspace <root> --transport stdio`. It does not depend on the current folder, because Claude Code in the Desktop app starts MCP servers in the home folder ([claude-code#75266](https://github.com/anthropics/claude-code/issues/75266)). Commit the wrapper.
+- When `.claude/metals-mcp.sh` exists and is different, keeps it and prints a warning, because you can add `JAVA_HOME` or `PATH` to it. `--force` replaces it after it copies the file to `.claude/metals-mcp.sh.bak.<YYYYmmdd-HHMMSS>`.
+- Sets `mcpServers["metals-mcp"]` in `.mcp.json` to `{"type": "stdio", "command": "<absolute path of the wrapper>"}`. It keeps all other entries, and keeps other fields of an existing `metals-mcp` entry, such as `env`. It removes `args`, `url` and `headers` from that entry. Because of the absolute path, `.mcp.json` is machine-local. Do not commit it.
+- Makes Git ignore `.mcp.json`, as `--gitignore` says:
+
+| `--gitignore` | What happens |
+|---|---|
+| `auto` (default) | Adds `.mcp.json` to the project's `.gitignore` only when Git does not ignore `.mcp.json` yet, for example through the global gitignore (`core.excludesFile`) or `.git/info/exclude`. Outside Git, adds it only when the project's `.gitignore` does not have it |
+| `add` | Adds `.mcp.json` to the project's `.gitignore`, unless that file already has it |
+| `skip` | Does not change `.gitignore` |
+
+- Changes nothing that is already up to date, so you can run it again.
+- Stops without changing `.mcp.json` when it is not valid JSON, is not a single JSON object, or has an `mcpServers` or `metals-mcp` entry that is not an object.
+- If `.mcp.json` is a symbolic link, keeps the link and updates the file it points to.
+- Warns when Git tracks `.mcp.json`, when `metals-mcp` is not on `PATH`, and when `~/.claude.json` has a user-scope `metals-mcp` entry with no `--workspace`.
+
+`--dry-run` prints what the script would change and changes nothing. `--help` prints the options.
+
+After the script runs, restart Claude Code, or reopen "Code" in the Claude Desktop app. The setup does not work in the plain chat of the Claude Desktop app.
+
+#### Tests
+
+[test-setup-metals-mcp.sh](scripts/skills/test-setup-metals-mcp.sh) runs `setup-metals-mcp.sh` against throwaway Git repositories and folders in a temporary folder and checks the results. It uses its own home folder and Git config, so it never touches your real projects or your global gitignore. It needs `bash`, `git` and `jq`, and no network access.
+
+```
+bash scripts/skills/test-setup-metals-mcp.sh
+```
+
+Each check prints `PASS` or `FAIL`, and the script exits with 1 if any check fails. Set `KEEP_TEST_DIR=1` to keep the temporary folder for inspection, or `BASH_UNDER_TEST` to run the script with a different `bash` (default: `/bin/bash`).

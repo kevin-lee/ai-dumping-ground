@@ -40,7 +40,7 @@ that must be cwd-independent is the path to the wrapper itself, so `.mcp.json` p
 
 1. `<project>/.claude/metals-mcp.sh` — committed, portable, self-locating wrapper.
 2. `<project>/.mcp.json` — machine-local (absolute path inside), **gitignored**, regenerated per
-   machine by re-running this skill.
+   machine by re-running `scripts/setup-metals-mcp.sh`.
 3. `<project>/.gitignore` — ensure `.mcp.json` is ignored.
 
 ### Wrapper script: `.claude/metals-mcp.sh`
@@ -73,25 +73,33 @@ The skill fills in the real absolute path to the wrapper at run time:
 
 ## Steps
 
-1. Determine the absolute path of the current project root (the directory `.mcp.json` will live in).
+`scripts/setup-metals-mcp.sh` in this skill folder does all the steps. Run it from the project folder:
 
-2. Write `.claude/metals-mcp.sh` with the wrapper above. Create `.claude/` if needed. `chmod +x` it.
+```sh
+bash <this skill folder>/scripts/setup-metals-mcp.sh
+```
 
-3. Read/parse `.mcp.json` if it exists (start from `{"mcpServers": {}}` otherwise). Set
-   `mcpServers["metals-mcp"]` to the entry above with the **absolute** wrapper path filled in.
-   Preserve all other `mcpServers` entries; overwrite an existing `metals-mcp` entry and note it.
-   Write back with 2-space indentation and a trailing newline.
+It finds the project root (the root of the Git repository or worktree, or the current folder outside Git), then:
 
-4. Ensure `.mcp.json` is gitignored: if `<project>/.gitignore` doesn't already ignore it, append a
-   `.mcp.json` line. (The wrapper under `.claude/` stays committed — it's portable.)
+1. Writes `.claude/metals-mcp.sh` with the wrapper above and makes it executable. When the file exists and is
+   different, the script keeps it and prints a warning. `--force` replaces it after a backup.
+2. Sets `mcpServers["metals-mcp"]` in `.mcp.json` to the entry above with the **absolute** wrapper path. It keeps
+   all other entries, and keeps other fields of an existing `metals-mcp` entry such as `env`.
+3. Makes Git ignore `.mcp.json`. `--gitignore auto` (default) adds `.mcp.json` to the project's `.gitignore` only
+   when Git does not ignore it yet, for example through the global gitignore. `--gitignore add` always adds it to
+   the project's `.gitignore`. `--gitignore skip` does not change `.gitignore`.
 
-5. Tell the user:
-   - That `.claude/metals-mcp.sh` (portable, commit it) and `.mcp.json` (machine-local, gitignored)
-     were written, and that teammates/other machines re-run this skill once to generate their own
-     `.mcp.json`.
-   - To restart their Claude Code session (CLI) or reopen the "Code" panel in Desktop for the
-     change to take effect.
-   - That this works in both the CLI and "Code" in the Desktop app, but **not** Desktop plain chat.
+`--dry-run` shows the changes without making them. The script needs `bash` and `jq`.
+
+Then tell the user:
+
+- That `.claude/metals-mcp.sh` (portable, commit it) and `.mcp.json` (machine-local, gitignored) were written, and
+  that other machines and new worktrees run the script once to make their own `.mcp.json`, also without this
+  skill:
+  `curl -fsSL https://raw.githubusercontent.com/kevin-lee/ai-dumping-ground/main/skills/setup-metals-mcp/scripts/setup-metals-mcp.sh | bash`
+- To restart their Claude Code session (CLI) or reopen the "Code" panel in Desktop for the change to take effect.
+- That this works in both the CLI and "Code" in the Desktop app, but **not** Desktop plain chat.
+- Any warning that the script printed.
 
 ## Notes
 
@@ -101,6 +109,6 @@ The skill fills in the real absolute path to the wrapper at run time:
 - Why absolute path in `.mcp.json` (and hence gitignored): the path to the wrapper must not depend
   on cwd, or bug #75266 breaks the embedded app. An absolute path is the only cwd-independent way to
   *find* the wrapper; the wrapper itself is portable and committed. The `.mcp.json` is cheap to
-  regenerate — just re-run this skill.
+  regenerate — just re-run the script.
 - If a global metals-mcp entry exists in `~/.claude.json` with no `--workspace`, it conflicts (fails
   with `--workspace is required`). Suggest: `claude mcp remove --scope user metals-mcp`.
