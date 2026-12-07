@@ -8,6 +8,7 @@ aiskills install kevin-lee/ai-dumping-ground
 
 ## Table of contents
 
+- [kapability (experimental)](#kapability-experimental)
 - [Skill output folder](#skill-output-folder)
   - [Migration from the old `.ai/` folder](#migration-from-the-old-ai-folder)
   - [centralize-ai-output](#centralize-ai-output)
@@ -21,11 +22,25 @@ aiskills install kevin-lee/ai-dumping-ground
   - [metals-mcp setup](#metals-mcp-setup)
     - [Tests](#tests-3)
 
+## kapability (experimental)
+
+> [!WARNING]
+> `kapability` is experimental. Its steps and the format of its files can change.
+
+`kapability` is a work protocol for code changes. Run `/kapability` to start it. It has 4 modes, and the agent changes the mode without a signal from you:
+
+1. RESEARCH: the agent reads the code and asks only for facts that it cannot find, for example an error message.
+2. INNOVATE: the agent explains each possible solution with its pros and cons and the one that it leans towards. You select. It also asks for the issue ID.
+3. WORK: the agent records the goal, the findings and your selections in a findings file. This file is not a plan. The agent adds tests for the current behavior, writes the new tests before the production code, and keeps the tests sufficient while it works.
+4. PROOF: the agent checks that tests cover each change, runs the tests, the build and the linters, and writes a detailed report file with the evidence.
+
+Later work in the same session also uses the protocol and updates the same files. The findings files go to `findings/` and the report files to `done/` in the [skill output folder](#skill-output-folder).
+
 ## Skill output folder
 
-`riper-5`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-site` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
+`riper-5`, `kapability`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-site` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
 
-Each skill asks where to store its outputs. `riper-5` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-site` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only the doc site.
+Each skill asks where to store its outputs. `riper-5`, `kapability` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5`, `kapability` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-site` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only the doc site.
 
 `<project>` identifies the project:
 
@@ -39,7 +54,8 @@ Layout:
 ~/.ai/<project>/
 ├── .project-info   kind, remote, and every path that used this folder
 ├── plans/          riper-5 plans
-├── done/           riper-5 plans after review
+├── done/           riper-5 plans after review, kapability reports
+├── findings/       kapability findings files
 ├── docs/pr/        pr-analysis reports
 ├── docs/<name>/    gen-doc-site sites (<name>.html and source/)
 └── video/          gen-motion-graphics videos
@@ -49,10 +65,11 @@ Layout:
 
 ### Migration from the old `.ai/` folder
 
-Before this change, the skills wrote to `.ai/` in each project. The skills do not offer to move it, because the project's `.ai/` is also a valid place. When you choose `.ai/`, `riper-5` and `pr-analysis` tell you how to move it later. You can run the migration yourself from the project folder, with `<skill>` as the installed skill folder:
+Before this change, the skills wrote to `.ai/` in each project. The skills do not offer to move it, because the project's `.ai/` is also a valid place. When you choose `.ai/`, `riper-5`, `kapability` and `pr-analysis` tell you how to move it later. You can run the migration yourself from the project folder, with `<skill>` as the installed skill folder:
 
 ```
 sh <skill>/scripts/migrate-ai-output.sh plans done            # riper-5, dry run
+sh <skill>/scripts/migrate-ai-output.sh findings done         # kapability, dry run
 sh <skill>/scripts/migrate-ai-output.sh docs/pr               # pr-analysis, dry run
 sh <skill>/scripts/migrate-ai-output.sh video                 # gen-motion-graphics, dry run
 sh <skill>/scripts/migrate-ai-output.sh --from "$PWD" video   # gen-motion-graphics, old ./video outside Git
@@ -75,7 +92,7 @@ A gitignore pattern `.ai/` matches only a folder, so Git does not ignore the `.a
 
 ### Tests
 
-[test-ai-output-scripts.sh](scripts/skills/test-ai-output-scripts.sh) runs `ai-output-dir.sh` and `migrate-ai-output.sh` against throwaway Git repositories and folders in a temporary folder and checks the results. It also tests `ai-output-choices.sh`, `video-output-choices.sh`, `link-ai-folder.sh` and `install-rule.sh`, and checks that the copies in the four skills are identical. It never touches your real output folder. It needs `bash` and `git`, and no network access.
+[test-ai-output-scripts.sh](scripts/skills/test-ai-output-scripts.sh) runs `ai-output-dir.sh` and `migrate-ai-output.sh` against throwaway Git repositories and folders in a temporary folder and checks the results. It also tests `ai-output-choices.sh`, `video-output-choices.sh`, `link-ai-folder.sh` and `install-rule.sh`, and checks that the copies in the skills are identical. It never touches your real output folder. It needs `bash` and `git`, and no network access.
 
 ```
 bash scripts/skills/test-ai-output-scripts.sh
