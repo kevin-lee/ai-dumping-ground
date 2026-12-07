@@ -1,7 +1,7 @@
-/* gen-doc-site: code blocks and diffs. The toggles in the Code view pop-up apply to every block on the page. */
+/* gen-doc-page: code blocks and diffs. The toggles in the Code view pop-up apply to every block on the page. */
 (function () {
   'use strict';
-  var D = window.DocSite, doc = document, root = doc.documentElement;
+  var D = window.DocPage, doc = document, root = doc.documentElement;
   var codes = Array.prototype.slice.call(doc.querySelectorAll('.page .code'));
   var diffs = Array.prototype.slice.call(doc.querySelectorAll('.page .diff'));
   if (!codes.length && !diffs.length) return;

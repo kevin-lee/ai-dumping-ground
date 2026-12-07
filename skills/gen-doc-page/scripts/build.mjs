@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs - assemble the single-file doc site from the template and the source folder.
+// build.mjs - assemble the single-file doc page from the template and the source folder.
 //
 //   node build.mjs --source <docs/<short-name>/source> --out <docs/<short-name>/<short-name>.html> [--no-highlight]
 //
@@ -26,25 +26,27 @@ const errors = [], warnings = [];
 function fail(msg) { process.stderr.write(`build: ${msg}\n`); process.exit(1); }
 const srcDir = arg('--source'), outPath = arg('--out');
 if (!srcDir || !outPath) fail('usage: build.mjs --source <source folder> --out <file.html> [--no-highlight]');
-if (!existsSync(join(srcDir, 'site.json'))) fail(`missing ${join(srcDir, 'site.json')}`);
+// Sources made before the rename to gen-doc-page have site.json. Do not read it, so the source has one format.
+if (!existsSync(join(srcDir, 'doc-page.json')) && existsSync(join(srcDir, 'site.json'))) fail(`${srcDir} has the old site.json. Rename site.json to doc-page.json: mv "${join(srcDir, 'site.json')}" "${join(srcDir, 'doc-page.json')}"`);
+if (!existsSync(join(srcDir, 'doc-page.json'))) fail(`missing ${join(srcDir, 'doc-page.json')}`);
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch (e) { fail(`cannot parse ${p}: ${e.message}`); } };
-const site = readJson(join(srcDir, 'site.json'));
+const page = readJson(join(srcDir, 'doc-page.json'));
 
 // ---------- Languages ----------
 const LANG_DEFAULTS = {
   en: ['EN', 'English'], ko: ['한', '한국어'], ja: ['日', '日本語'], zh: ['中', '中文'], 'zh-Hans': ['简', '简体中文'], 'zh-Hant': ['繁', '繁體中文'], fr: ['FR', 'Français'], de: ['DE', 'Deutsch'],
   es: ['ES', 'Español'], pt: ['PT', 'Português'], it: ['IT', 'Italiano'], vi: ['VI', 'Tiếng Việt'], ru: ['RU', 'Русский']
 };
-const languages = (site.languages || ['en']).map((l) => {
+const languages = (page.languages || ['en']).map((l) => {
   const o = typeof l === 'string' ? { code: l } : { ...l };
   const d = LANG_DEFAULTS[o.code] || [o.code.toUpperCase(), o.code];
   return { code: o.code, label: o.label || d[0], name: o.name || d[1] };
 });
 const codes = languages.map((l) => l.code);
-for (const c of codes) if (!/^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(c)) errors.push(`site.json languages: "${c}" is not a language code`);
-const langButton = site.langButton === 'param' ? 'param' : 'show';
-if (!/^[a-z0-9][a-z0-9-]*$/.test(site.id || '')) errors.push('site.json "id" must be the short name (lowercase letters, digits and -)');
-if (!site.title) errors.push('site.json needs "title"');
+for (const c of codes) if (!/^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(c)) errors.push(`doc-page.json languages: "${c}" is not a language code`);
+const langButton = page.langButton === 'param' ? 'param' : 'show';
+if (!/^[a-z0-9][a-z0-9-]*$/.test(page.id || '')) errors.push('doc-page.json "id" must be the short name (lowercase letters, digits and -)');
+if (!page.title) errors.push('doc-page.json needs "title"');
 
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // A localized value is a string or an object keyed by language code.
@@ -52,7 +54,7 @@ function checkLocalized(v, where, required = true) {
   if (v == null) { if (required) errors.push(`${where} is missing`); return; }
   if (typeof v === 'string') return;
   if (typeof v !== 'object') { errors.push(`${where} must be a string or an object keyed by language code`); return; }
-  for (const k of Object.keys(v)) if (!codes.includes(k)) warnings.push(`${where} has "${k}", which is not in site.json languages`);
+  for (const k of Object.keys(v)) if (!codes.includes(k)) warnings.push(`${where} has "${k}", which is not in doc-page.json languages`);
   for (const c of codes) if (v[c] == null || v[c] === '') warnings.push(`${where} has no "${c}" text`);
 }
 const pick = (v, c) => (v == null ? '' : typeof v === 'string' ? v : (v[c] ?? v[codes[0]] ?? ''));
@@ -68,13 +70,13 @@ function stack(v) {
   if (typeof v === 'string' || codes.length < 2) return `<span>${escHtml(pick(v, codes[0]))}</span>`;
   return `<span class="lstack">${codes.map((c, i) => `<span data-l="${c}"${i ? ' data-off' : ''}>${escHtml(pick(v, c))}</span>`).join('')}</span>`;
 }
-checkLocalized(site.title, 'site.json title');
-if (site.subtitle) checkLocalized(site.subtitle, 'site.json subtitle');
+checkLocalized(page.title, 'doc-page.json title');
+if (page.subtitle) checkLocalized(page.subtitle, 'doc-page.json subtitle');
 
 // ---------- Sections ----------
 const secDir = join(srcDir, 'sections');
 if (!existsSync(secDir)) fail(`missing ${secDir}`);
-const files = (site.sections || readdirSync(secDir).filter((f) => f.endsWith('.html')).sort());
+const files = (page.sections || readdirSync(secDir).filter((f) => f.endsWith('.html')).sort());
 if (!files.length) errors.push('sections/ has no .html file');
 const used = new Set(['top', 'content', 'glossary', 'glossary-list']);
 const sectionIds = [];
@@ -202,7 +204,7 @@ if (existsSync(gPath)) {
 }
 
 const sections = files.map((f) => {
-  if (!existsSync(join(secDir, f))) { errors.push(`site.json sections: missing sections/${f}`); return null; }
+  if (!existsSync(join(secDir, f))) { errors.push(`doc-page.json sections: missing sections/${f}`); return null; }
   const s = processSection(f);
   let id = s.id; let n = 2;
   while (used.has(id)) id = `${s.id}-${n++}`;
@@ -273,14 +275,14 @@ for (const l of codeLangs) {
   else if (!['text', 'plain', 'plaintext', 'txt', 'none', 'output'].includes(l)) unknownLangs.push(l);
 }
 if (unknownLangs.length) warnings.push(`no grammar for ${unknownLangs.join(', ')}. Those blocks have no syntax colors`);
-const CACHE_DIR = process.env.GEN_DOC_SITE_CACHE || join(homedir(), '.cache', 'gen-doc-site');
+const CACHE_DIR = process.env.GEN_DOC_PAGE_CACHE || join(homedir(), '.cache', 'gen-doc-page');
 const vendorDir = join(CACHE_DIR, 'vendor', `highlightjs@${HLJS_VERSION}`);
 // pr-analysis keeps the same pinned files. Reuse them when they are there.
 const otherCaches = [join(homedir(), '.cache', 'pr-analysis', 'vendor', `highlightjs@${HLJS_VERSION}`)];
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const pathOf = (id) => id === 'core' ? `${HLJS_PATH}es/core.min.js` : `${HLJS_PATH}languages/${id}.min.js`;
 function vendorUrls(path) {
-  if (process.env.GEN_DOC_SITE_VENDOR_BASE) return [process.env.GEN_DOC_SITE_VENDOR_BASE.replace(/\/?$/, '/') + path];
+  if (process.env.GEN_DOC_PAGE_VENDOR_BASE) return [process.env.GEN_DOC_PAGE_VENDOR_BASE.replace(/\/?$/, '/') + path];
   return ['https://cdn.jsdelivr.net/' + path, `https://unpkg.com/@highlightjs/cdn-assets@${HLJS_VERSION}/` + path.slice(HLJS_PATH.length)];
 }
 let cacheWarned = false;
@@ -298,7 +300,7 @@ async function loadVendor(id) {
       const text = await res.text();
       if (sha256(text) !== HLJS[id]) { reasons.push(`${url}: hash mismatch`); continue; }
       try { mkdirSync(vendorDir, { recursive: true }); writeFileSync(join(vendorDir, file), text); }
-      catch (e) { if (!cacheWarned) { cacheWarned = true; warnings.push(`cannot write the cache ${vendorDir} (${e.code || e.message}). The next build downloads again. GEN_DOC_SITE_CACHE sets another folder`); } }
+      catch (e) { if (!cacheWarned) { cacheWarned = true; warnings.push(`cannot write the cache ${vendorDir} (${e.code || e.message}). The next build downloads again. GEN_DOC_PAGE_CACHE sets another folder`); } }
       return { text, source: 'downloaded' };
     } catch (e) { reasons.push(`${url}: ${e.name === 'TimeoutError' ? 'timeout' : ((e.cause && e.cause.message) || e.message)}`); }
   }
@@ -331,23 +333,23 @@ else if (wanted.size) {
 // ---------- Assemble ----------
 if (errors.length) fail(`${errors.length} error(s):\n  ${errors.join('\n  ')}${warnings.length ? `\nwarnings:\n  ${warnings.join('\n  ')}` : ''}`);
 const header = [
-  `<h1>${langSpans(site.title)}</h1>`,
-  site.subtitle ? `<p class="subtitle">${langSpans(site.subtitle, true)}</p>` : '',
-  site.meta && site.meta.length ? `<div class="meta">${site.meta.map((m) => `<span>${langSpans(m, true)}</span>`).join('')}</div>` : ''
+  `<h1>${langSpans(page.title)}</h1>`,
+  page.subtitle ? `<p class="subtitle">${langSpans(page.subtitle, true)}</p>` : '',
+  page.meta && page.meta.length ? `<div class="meta">${page.meta.map((m) => `<span>${langSpans(m, true)}</span>`).join('')}</div>` : ''
 ].filter(Boolean).join('\n');
-const siteData = {
-  id: site.id, title: site.title, languages, defaultLang: site.defaultLang || codes[0], langButton,
+const pageData = {
+  id: page.id, title: page.title, languages, defaultLang: page.defaultLang || codes[0], langButton,
   glossary: glossary.map((g) => ({ id: g.id, term: g.term, full: g.full, def: g.def, match: g.match, caseSensitive: g.caseSensitive, refs: g.refs }))
 };
 const read = (f) => readFileSync(join(assets, f), 'utf8');
-const js = ['site.js', 'code.js', 'viz.js'].map(read).join('\n');
+const js = ['doc-page.js', 'code.js', 'viz.js'].map(read).join('\n');
 const fill = {
-  '@@HTML_LANG@@': codes[0], '@@TITLE@@': escHtml(pick(site.title, site.defaultLang || codes[0])), '@@BRAND@@': stack(site.title),
-  '@@HEADER@@': header, '@@CONTENT@@': content, '@@SITE_JSON@@': jsonInHtml(siteData)
+  '@@HTML_LANG@@': codes[0], '@@TITLE@@': escHtml(pick(page.title, page.defaultLang || codes[0])), '@@BRAND@@': stack(page.title),
+  '@@HEADER@@': header, '@@CONTENT@@': content, '@@PAGE_JSON@@': jsonInHtml(pageData)
 };
 let out = read('template.html');
 // Replace the code placeholders with functions, so "$" in the inserted text is not a pattern.
-out = out.replace('/*@@CSS@@*/', () => read('site.css')).replace('/*@@VENDOR@@*/', () => vendorJs).replace('/*@@JS@@*/', () => js);
+out = out.replace('/*@@CSS@@*/', () => read('doc-page.css')).replace('/*@@VENDOR@@*/', () => vendorJs).replace('/*@@JS@@*/', () => js);
 for (const [k, v] of Object.entries(fill)) out = out.split(k).join(v);
 mkdirSync(dirname(resolve(outPath)), { recursive: true });
 writeFileSync(outPath, out);

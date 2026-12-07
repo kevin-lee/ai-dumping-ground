@@ -1,4 +1,4 @@
-/* gen-doc-site: page UI. Content styles use em, so the text size control scales them. */
+/* gen-doc-page: page UI. Content styles use em, so the text size control scales them. */
 :root {
   color-scheme: light;
   --bg: #fbfbf9; --surface: #ffffff; --surface-2: #f3f2ee; --surface-3: #e9e7e0;

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="gen-doc-site">
+<meta name="generator" content="gen-doc-page">
 <title>@@TITLE@@</title>
 <script>
 /* Apply the saved theme, width and sidebar state before the first paint. */
 (function () {
   var d = document.documentElement, q = new URLSearchParams(location.search);
-  function get(k) { try { return localStorage.getItem('docsite.' + k); } catch (e) { return null; } }
+  function get(k) { try { return localStorage.getItem('docpage.' + k); } catch (e) { return null; } }
   var t = q.get('theme') || get('theme');
   if (t === 'light' || t === 'dark' || t === 'system') d.setAttribute('data-theme', t);
   var w = q.get('width') || get('width');
@@ -118,7 +118,7 @@
 </div>
 <div class="dtip" id="tip" role="tooltip" hidden></div>
 <div class="sr-only" id="live" aria-live="polite"></div>
-<script type="application/json" id="site-data">@@SITE_JSON@@</script>
+<script type="application/json" id="doc-page-data">@@PAGE_JSON@@</script>
 <script>
 /*@@VENDOR@@*/
 </script>
