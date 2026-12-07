@@ -143,11 +143,11 @@ echo "${DIM}Work folder: $WORK${RESET}"
 
 # 1. Copies
 for f in ai-output-dir.sh migrate-ai-output.sh; do
-  for s in kapability pr-analysis gen-motion-graphics gen-doc-site centralize-ai-output; do
+  for s in kapability pr-analysis gen-motion-graphics gen-doc-page centralize-ai-output; do
     cmp -s "$REPO/skills/riper-5/scripts/$f" "$REPO/skills/$s/scripts/$f"
     check "copy: skills/$s/scripts/$f is identical to the riper-5 copy" $?
   done
-  for s in riper-5 kapability pr-analysis gen-motion-graphics gen-doc-site centralize-ai-output; do
+  for s in riper-5 kapability pr-analysis gen-motion-graphics gen-doc-page centralize-ai-output; do
     [ -x "$REPO/skills/$s/scripts/$f" ]
     check "copy: skills/$s/scripts/$f is executable" $?
   done
@@ -649,11 +649,11 @@ runc "$WORK/plain" "${RULE_ENV[@]}" install-rule.sh --target cursor
 check "rule: --target cursor exits 2" $?
 
 # 14. Output choices
-for s in kapability pr-analysis gen-doc-site; do
+for s in kapability pr-analysis gen-doc-page; do
   cmp -s "$S/ai-output-choices.sh" "$REPO/skills/$s/scripts/ai-output-choices.sh"
   check "choices: skills/$s/scripts/ai-output-choices.sh is identical to the riper-5 copy" $?
 done
-[ -x "$S/ai-output-choices.sh" ] && [ -x "$REPO/skills/kapability/scripts/ai-output-choices.sh" ] && [ -x "$REPO/skills/pr-analysis/scripts/ai-output-choices.sh" ] && [ -x "$REPO/skills/gen-doc-site/scripts/ai-output-choices.sh" ]
+[ -x "$S/ai-output-choices.sh" ] && [ -x "$REPO/skills/kapability/scripts/ai-output-choices.sh" ] && [ -x "$REPO/skills/pr-analysis/scripts/ai-output-choices.sh" ] && [ -x "$REPO/skills/gen-doc-page/scripts/ai-output-choices.sh" ]
 check "choices: all copies are executable" $?
 
 kv() { # key. Prints its value from the last output.

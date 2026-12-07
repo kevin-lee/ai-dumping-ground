@@ -13,7 +13,7 @@ aiskills install kevin-lee/ai-dumping-ground
   - [Migration from the old `.ai/` folder](#migration-from-the-old-ai-folder)
   - [centralize-ai-output](#centralize-ai-output)
   - [Tests](#tests)
-- [gen-doc-site token cost](#gen-doc-site-token-cost)
+- [gen-doc-page token cost](#gen-doc-page-token-cost)
 - [Scripts](#scripts)
   - [Claude Code status line](#claude-code-status-line)
     - [Tests](#tests-1)
@@ -38,9 +38,9 @@ Later work in the same session also uses the protocol and updates the same files
 
 ## Skill output folder
 
-`riper-5`, `kapability`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-site` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
+`riper-5`, `kapability`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-page` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
 
-Each skill asks where to store its outputs. `riper-5`, `kapability` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5`, `kapability` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-site` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only the doc site.
+Each skill asks where to store its outputs. `riper-5`, `kapability` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5`, `kapability` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-page` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only doc pages.
 
 `<project>` identifies the project:
 
@@ -57,7 +57,7 @@ Layout:
 ├── done/           riper-5 plans after review, kapability reports
 ├── findings/       kapability findings files
 ├── docs/pr/        pr-analysis reports
-├── docs/<name>/    gen-doc-site sites (<name>.html and source/)
+├── docs/<name>/    gen-doc-page pages (<name>.html and source/)
 └── video/          gen-motion-graphics videos
 ```
 
@@ -114,15 +114,15 @@ To test other images, pass their names. This needs network access to pull the im
 bash scripts/skills/test-gen-motion-graphics-check.sh
 ```
 
-[test-gen-doc-site.sh](scripts/skills/test-gen-doc-site.sh) builds the example source of `gen-doc-site` in a temporary folder. It checks that the build reports a broken source, that `init.mjs` creates a source that builds, and it opens the page in Chrome with [test_gen_doc_site.py](scripts/skills/test_gen_doc_site.py) to use the search, the top bar controls, the sidebar, the glossary, the figures, the code toggles and the language button. It needs `node`, `uv` and Google Chrome (or Playwright's Chromium), and network access to download Playwright and, on the first run, highlight.js. Set `KEEP_TEST_DIR=1` to keep the temporary folder with the screenshots.
+[test-gen-doc-page.sh](scripts/skills/test-gen-doc-page.sh) builds the example source of `gen-doc-page` in a temporary folder. It checks that the build reports a broken source and an old `site.json`, that `init.mjs` creates a source that builds, that the cache folder and the variables have the new names, that no old name is left in the skill folder, and it opens the page in Chrome with [test_gen_doc_page.py](scripts/skills/test_gen_doc_page.py) to use the search, the top bar controls, the sidebar, the glossary, the figures, the code toggles and the language button. It needs `node`, `uv` and Google Chrome (or Playwright's Chromium), and network access to download Playwright and, on the first run, highlight.js. Set `KEEP_TEST_DIR=1` to keep the temporary folder with the screenshots.
 
 ```
-bash scripts/skills/test-gen-doc-site.sh
+bash scripts/skills/test-gen-doc-page.sh
 ```
 
-## gen-doc-site token cost
+## gen-doc-page token cost
 
-With `gen-doc-site`, the fixed cost of the UI for one new site is about 9,000 input tokens (about $0.11), because the agent writes only the content. Without the skill, an agent must write the same UI from a prompt for each site. The skill saves about $2.60 to $21 for each site, so it pays for itself after 2 to 10 sites. [docs/gen-doc-site-token-cost/](docs/gen-doc-site-token-cost/README.md) has the method, the numbers, the limits and the scripts that read the Claude Code session logs.
+With `gen-doc-page`, the fixed cost of the UI for one new page is about 9,000 input tokens (about $0.11), because the agent writes only the content. Without the skill, an agent must write the same UI from a prompt for each page. The skill saves about $2.60 to $21 for each page, so it pays for itself after 2 to 10 pages. [docs/gen-doc-page-token-cost/](docs/gen-doc-page-token-cost/README.md) has the method, the numbers, the limits and the scripts that read the Claude Code session logs.
 
 ## Scripts
 

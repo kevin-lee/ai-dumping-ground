@@ -1,7 +1,7 @@
-/* gen-doc-site: figures. <figure class="viz" data-viz="TYPE"> holds a JSON spec. Types: bar, line, donut, flow, sequence, timeline, tree. */
+/* gen-doc-page: figures. <figure class="viz" data-viz="TYPE"> holds a JSON spec. Types: bar, line, donut, flow, sequence, timeline, tree. */
 (function () {
   'use strict';
-  var D = window.DocSite, doc = document, root = doc.documentElement;
+  var D = window.DocPage, doc = document, root = doc.documentElement;
   var L = D.L, esc = D.esc, t = D.t;
   var figs = Array.prototype.slice.call(doc.querySelectorAll('.page figure.viz'));
   if (!figs.length) return;
@@ -779,5 +779,5 @@
     }).observe(fig);
   });
   D.onLang(function () { all.forEach(function (F) { F.draw(); }); });
-  doc.addEventListener('docsite:cvd', function () { all.forEach(function (F) { F.draw(); }); });
+  doc.addEventListener('docpage:cvd', function () { all.forEach(function (F) { F.draw(); }); });
 })();

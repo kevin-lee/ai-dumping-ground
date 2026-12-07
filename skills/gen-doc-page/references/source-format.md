@@ -1,10 +1,10 @@
 # Source format
 
-The source folder holds everything that is specific to one site. The template holds the UI. `build.mjs` joins them into one HTML file. Do not read the template or the scripts to write content. This file has everything you need.
+The source folder holds everything that is specific to one page. The template holds the UI. `build.mjs` joins them into one HTML file. Do not read the template or the scripts to write content. This file has everything you need.
 
 ```
 source/
-├── site.json          title, languages, language button
+├── doc-page.json      title, languages, language button
 ├── glossary.json      uncommon terms (optional)
 ├── sections/          one HTML fragment per top-level section, in file name order
 │   ├── 01-overview.html
@@ -13,7 +13,7 @@ source/
 └── images/            local images, embedded by the build (optional)
 ```
 
-## site.json
+## doc-page.json
 
 ```json
 {

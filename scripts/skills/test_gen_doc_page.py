@@ -2,9 +2,9 @@
 # requires-python = ">=3.10"
 # dependencies = ["playwright>=1.49"]
 # ///
-"""Browser checks for a page built by gen-doc-site. Run through test-gen-doc-site.sh.
+"""Browser checks for a page built by gen-doc-page. Run through test-gen-doc-page.sh.
 
-usage: uv run test_gen_doc_site.py <page.html> [screenshot folder]
+usage: uv run test_gen_doc_page.py <page.html> [screenshot folder]
 """
 import sys
 from pathlib import Path
@@ -262,6 +262,8 @@ with sync_playwright() as p:
     check("shortcuts do nothing while typing in the search box", pg.get_attribute("html", "data-width") == "standard" and pg.input_value("#q") == "w")
     pg.fill("#q", "")
     check("no script errors after the checks", not errors, errors)
+    keys = pg.evaluate("Object.keys(localStorage)")
+    check("preferences use the docpage. prefix in localStorage", keys and all(k.startswith("docpage.") for k in keys), keys)
 
     # 3 languages: a click goes to the next language, dots show the position.
     three = page_path.with_name("three.html")
@@ -315,7 +317,7 @@ with sync_playwright() as p:
         check("5 languages: no script errors", not ferr, ferr)
         fp.close()
 
-    # Without lang-mode=on, a site with "langButton": "param" has no language button and no l shortcut.
+    # Without lang-mode=on, a page with "langButton": "param" has no language button and no l shortcut.
     hidden_src = page_path.with_name("param.html")
     if hidden_src.exists():
         hp = ctx.new_page()
@@ -323,12 +325,12 @@ with sync_playwright() as p:
         hp.wait_for_timeout(300)
         hp.click("#btn-help")
         hk = hp.locator("#help-keys kbd").all_inner_texts()
-        check("param site: no language button and no l in the help", not hp.is_visible("#btn-lang") and "l" not in hk, hk)
+        check("param page: no language button and no l in the help", not hp.is_visible("#btn-lang") and "l" not in hk, hk)
         hp.goto(hidden_src.as_uri() + "?lang-mode=on")
         hp.wait_for_timeout(300)
-        check("param site: ?lang-mode=on shows the language button", hp.is_visible("#btn-lang"))
+        check("param page: ?lang-mode=on shows the language button", hp.is_visible("#btn-lang"))
 
-    # A page without lang-mode=on hides the button when site.json says "param".
+    # A page without lang-mode=on hides the button when doc-page.json says "param".
     mobile = browser.new_context(viewport={"width": 400, "height": 860}, color_scheme="dark")
     mp = mobile.new_page()
     mp.goto(url)

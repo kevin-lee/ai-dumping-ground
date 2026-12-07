@@ -1,17 +1,17 @@
-/* gen-doc-site: core page UI (preferences, language, outline, sidebar, search, glossary, tooltips). */
+/* gen-doc-page: core page UI (preferences, language, outline, sidebar, search, glossary, tooltips). */
 (function () {
   'use strict';
   var doc = document, root = doc.documentElement;
-  var SITE = JSON.parse(doc.getElementById('site-data').textContent);
-  var LANGS = SITE.languages; // [{code, label, name}]
+  var PAGE = JSON.parse(doc.getElementById('doc-page-data').textContent);
+  var LANGS = PAGE.languages; // [{code, label, name}]
   var params = new URLSearchParams(location.search);
   var $ = function (id) { return doc.getElementById(id); };
   var qsa = function (sel, el) { return Array.prototype.slice.call((el || doc).querySelectorAll(sel)); };
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- Storage ----------
-  function load(k) { try { return localStorage.getItem('docsite.' + k); } catch (e) { return null; } }
-  function store(k, v) { try { localStorage.setItem('docsite.' + k, v); } catch (e) { /* private mode */ } }
+  function load(k) { try { return localStorage.getItem('docpage.' + k); } catch (e) { return null; } }
+  function store(k, v) { try { localStorage.setItem('docpage.' + k, v); } catch (e) { /* private mode */ } }
 
   // ---------- UI strings ----------
   var I18N = {
@@ -111,8 +111,8 @@
     state.lang = code;
     root.setAttribute('data-lang', code);
     root.setAttribute('lang', code);
-    doc.title = L(SITE.title);
-    store('lang.' + SITE.id, code);
+    doc.title = L(PAGE.title);
+    store('lang.' + PAGE.id, code);
     applyI18n(); syncStacks(); syncWidthBtn(); syncLangBtn();
     langListeners.forEach(function (fn) { fn(code); });
     if (!quiet) announce(t('lang_set', { v: langName(code) }));
@@ -131,7 +131,7 @@
     if (LANG_MODE === 'dots') qsa('.lang-dots i', langBtn).forEach(function (d, i) { d.classList.toggle('on', LANGS[i].code === state.lang); });
     langItems.forEach(function (it) { it.setAttribute('aria-checked', String(it.getAttribute('data-code') === state.lang)); });
   }
-  var showLangBtn = LANGS.length > 1 && (SITE.langButton !== 'param' || params.get('lang-mode') === 'on');
+  var showLangBtn = LANGS.length > 1 && (PAGE.langButton !== 'param' || params.get('lang-mode') === 'on');
   if (showLangBtn) {
     langBtn.hidden = false;
     langBtn.innerHTML = '<span class="lstack">' + LANGS.map(function (l) { return '<span data-l="' + l.code + '" lang="' + l.code + '-x-ui">' + esc(l.label) + '</span>'; }).join('') + '</span>' +
@@ -184,7 +184,7 @@
   function applyCvd(on, quiet) {
     root.classList.toggle('cvd', on); cvdBtn.setAttribute('aria-pressed', String(on)); store('cvd', on ? 'on' : 'off');
     if (!quiet) announce(t('cvd') + ': ' + t(on ? 'on' : 'off'));
-    doc.dispatchEvent(new CustomEvent('docsite:cvd', { detail: on }));
+    doc.dispatchEvent(new CustomEvent('docpage:cvd', { detail: on }));
   }
   cvdBtn.addEventListener('click', function () { applyCvd(!root.classList.contains('cvd')); });
 
@@ -492,7 +492,7 @@
   doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !tip.hidden) hideTip(true); });
 
   // ---------- Glossary ----------
-  var GLOSS = SITE.glossary || [];
+  var GLOSS = PAGE.glossary || [];
   var glossById = {};
   GLOSS.forEach(function (g) { glossById[g.id] = g; });
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -591,7 +591,7 @@
     for (var i = 0; i < heads.length; i++) {
       if (heads[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) best = heads[i]; else break;
     }
-    if (!best) return esc(L(SITE.title));
+    if (!best) return esc(L(PAGE.title));
     var c = best.cloneNode(true); qsa('[id]', c).forEach(function (x) { x.removeAttribute('id'); });
     qsa('.term', c).forEach(function (x) { x.replaceWith(doc.createTextNode(x.textContent)); });
     return c.innerHTML;
@@ -855,22 +855,22 @@
   onLang(function () { if (!$('help-pop').hidden) renderHelp(); });
 
   // ---------- Public helpers for figures and code ----------
-  window.DocSite = {
-    site: SITE, langs: LANGS, t: t, L: L, esc: esc, lang: function () { return state.lang; }, onLang: onLang,
+  window.DocPage = {
+    page: PAGE, langs: LANGS, t: t, L: L, esc: esc, lang: function () { return state.lang; }, onLang: onLang,
     showTipFor: showTipFor, showTipAt: showTipAt, hideTip: hideTip, announce: announce, store: store, load: load,
     uniqueId: uniqueId, codePopup: codePopup
   };
 
   // ---------- Init ----------
-  var startLang = params.get('lang') || load('lang.' + SITE.id) || SITE.defaultLang || LANGS[0].code;
-  if (!showLangBtn && !params.get('lang')) startLang = SITE.defaultLang || LANGS[0].code;
+  var startLang = params.get('lang') || load('lang.' + PAGE.id) || PAGE.defaultLang || LANGS[0].code;
+  if (!showLangBtn && !params.get('lang')) startLang = PAGE.defaultLang || LANGS[0].code;
   applyLang(startLang, true);
   applyTheme(root.getAttribute('data-theme') || 'system', true);
   syncWidthBtn();
   applyCvd(root.classList.contains('cvd'), true);
   applyFont(curFont(), true);
   if (params.get('scope') === 'section') applyScope('section'); else applyScope('page'); // Whole page is the default.
-  doc.dispatchEvent(new CustomEvent('docsite:ready'));
+  doc.dispatchEvent(new CustomEvent('docpage:ready'));
   collectHeads();
   wrapTerms();
   renderGlossary();

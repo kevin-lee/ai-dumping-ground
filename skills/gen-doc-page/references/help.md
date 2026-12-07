@@ -1,38 +1,38 @@
 ```
-gen-doc-site - single-page HTML documentation site with a fixed, reusable UI
+gen-doc-page - single-file HTML documentation page with a fixed, reusable UI
 
 USAGE
-  /gen-doc-site <what the site explains, paths, URLs>
-  /gen-doc-site <...> short-name=<name>
-  /gen-doc-site <...> bilingual | multilingual | lang-mode[:on] [languages] [hide | hidden]
-  /gen-doc-site update <short-name> <what to change>
-  /gen-doc-site --help
+  /gen-doc-page <what the page explains, paths, URLs>
+  /gen-doc-page <...> short-name=<name>
+  /gen-doc-page <...> bilingual | multilingual | lang-mode[:on] [languages] [hide | hidden]
+  /gen-doc-page update <short-name> <what to change>
+  /gen-doc-page --help
 
 ARGUMENTS
   short-name=<name>     Folder and file name (lowercase letters, digits, -).
                         When omitted, the intake proposes one.
   bilingual, multilingual, bi-lingual, multi-lingual, lang-mode, lang-mode:on,
   or words such as "support both English and Korean"
-                        Turn on more than one language. Without them the site
+                        Turn on more than one language. Without them the page
                         has one language, and the skill does not ask. When no
                         languages are named, the skill asks for them. The primary
                         language is the one you write the request in, else the
                         skill asks.
   hide, hidden          With the words above, in any position: show the language
                         button only when the address has ?lang-mode=on.
-                          /gen-doc-site lang-mode:on English, Korean hide
-                          /gen-doc-site hidden multilingual
+                          /gen-doc-page lang-mode:on English, Korean hide
+                          /gen-doc-page hidden multilingual
   LANGUAGE BUTTON       2 languages: a click switches (EN / 한).
                         3 languages: a click goes to the next one, dots show where.
                         4 or more: a click or l opens a menu with native names.
-  update <short-name>   Change an existing site: edit its source and build again.
+  update <short-name>   Change an existing page: edit its source and build again.
   --help                Print this help and stop.
 
 OUTPUT
-  When the current folder is for the doc site itself:
+  When the current folder is for doc pages:
     ./docs/<short-name>/<short-name>.html
     ./docs/<short-name>/source/
-  When the site is supplementary docs for a project, in the AI output folder
+  When the page is supplementary docs for a project, in the AI output folder
   (the project's .ai, the central ~/.ai/<project>, or a folder you type):
     <output>/docs/<short-name>/<short-name>.html
     <output>/docs/<short-name>/source/
@@ -69,8 +69,8 @@ URL PARAMETERS
 
 REQUIREMENTS
   Node 18 or newer. Network access on the first build that has code: the build
-  downloads highlight.js 11.12.0 into ~/.cache/gen-doc-site and checks the
-  pinned SHA-256 sums. GEN_DOC_SITE_CACHE sets another cache folder,
-  GEN_DOC_SITE_VENDOR_BASE a mirror that serves jsDelivr paths. Without network
+  downloads highlight.js 11.12.0 into ~/.cache/gen-doc-page and checks the
+  pinned SHA-256 sums. GEN_DOC_PAGE_CACHE sets another cache folder,
+  GEN_DOC_PAGE_VENDOR_BASE a mirror that serves jsDelivr paths. Without network
   the page builds without syntax colors. The page itself needs no network.
 ```
