@@ -30,9 +30,9 @@ aiskills install kevin-lee/ai-dumping-ground
 `kapability` is a work protocol for code changes. Run `/kapability` to start it. It has 4 modes, and the agent changes the mode without a signal from you:
 
 1. RESEARCH: the agent reads the code and asks only for facts that it cannot find, for example an error message.
-2. INNOVATE: the agent explains each possible solution with its pros and cons and the one that it leans towards. You select. It also asks for the issue ID.
-3. WORK: the agent records the goal, the findings and your selections in a findings file. This file is not a plan. The agent adds tests for the current behavior, writes the new tests before the production code, and keeps the tests sufficient while it works.
-4. PROOF: the agent checks that tests cover each change, runs the tests, the build and the linters, and writes a detailed report file with the evidence.
+2. INNOVATE: the agent explains each possible solution with its pros and cons and the one that it leans towards. You select. It also asks for the issue ID. It shows the issues that it found for the goal, and when it found none, it offers to create one.
+3. WORK: the agent records the goal, the findings and your selections in a findings file. This file is not a plan. The agent adds tests for the current behavior, writes the new tests before the production code, and keeps the tests sufficient while it works. When it finds a problem that is not part of the goal, it does not fix it. It records the problem as a separate issue.
+4. PROOF: the agent checks that tests cover each change, runs the tests, the build and the linters, and writes a detailed report file with the evidence. It reports the separate issues and asks which of them to create as issues.
 
 Later work in the same session also uses the protocol and updates the same files. The findings files go to `findings/` and the report files to `done/` in the [skill output folder](#skill-output-folder).
 

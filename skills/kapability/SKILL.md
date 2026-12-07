@@ -15,6 +15,7 @@ The only stops for the user are:
 - the questions at the end of RESEARCH, when facts are missing
 - the selections at the end of INNOVATE
 - the cases in [When to stop during WORK](#when-to-stop-during-work)
+- the question at the end of PROOF about which separate issues to create, when the work found some
 
 After `/kapability` is used in a session, this protocol applies to all later work in the same session (see [Later work in the same session](#later-work-in-the-same-session)).
 
@@ -28,6 +29,7 @@ Purpose: understand the goal and the current state of the code.
 - Run read-only commands that help you understand, for example the build or the tests.
 - Do not change files in this mode.
 - Write what you found as facts, with `file_path:line_number` references.
+- If the user did not give an issue ID, look for one. Look in the branch name, the recent commit messages and the open issues of the project's issue tracker that match the goal, for example with `gh issue list --search "<words of the goal>"`. Do not create an issue in this mode. Use what you find in the issue ID question at the end of INNOVATE.
 
 Then ask for the facts that are missing. Ask only for facts that only the user has and that you cannot find yourself. For example:
 
@@ -65,7 +67,11 @@ Then ask the user to select. Use a choice prompt if the agent has one, one quest
 
 In the same prompt, ask:
 
-- "Is there an issue ID for this work?", with the options "No issue ID" and "Other" (the user types the ID or the link). Do not ask when the user already gave the issue ID. The issue ID goes into the file names (see [Findings file](#findings-file)).
+- "Is there an issue ID for this work?". Do not ask when the user already gave the issue ID. The issue ID goes into the file names (see [Findings file](#findings-file)). Show these options in this order:
+  1. each issue that you found in RESEARCH and that can match the goal, with its ID and title, for example "Use #123: Improve the UX". Mark the best match with "(Recommended)". If the choice prompt limits the number of options, show only the best matches. Use a found issue only when the user selects it.
+  2. "Create an issue": you create an issue for this work at the start of WORK (see [Create the issue](#0-create-the-issue)). Show this option only when the user did not give an issue ID and you found none, or the issues that you found do not match the goal. Show the issue tracker in the option, for example "Create an issue in GitHub `<owner>/<repo>`". If no issue tracker is available, for example `gh` is not installed or the project has no remote, do not show this option and say why.
+  3. "No issue ID".
+  4. "Other": the user types the ID or the link.
 - where to store the files, if the folder is not chosen yet (see [OUTPUT FOLDER](#output-folder)).
 
 If the user asks a question or adds a requirement, answer it, change the options if necessary and ask again. When the selections are made, go to WORK.
@@ -75,6 +81,16 @@ If the user asks a question or adds a requirement, answer it, change the options
 `[MODE: WORK]`
 
 Purpose: do the work with the facts and the selections.
+
+### 0. Create the issue
+
+Do this step only when the user selected "Create an issue". The selection is the permission to create it. Do not ask again.
+
+1. Create the issue in the issue tracker that the option showed, for example with `gh issue create`. The title states the goal. The body has the goal, the facts from RESEARCH that explain the problem, and the selected solution. Do not put secrets, credentials or private data in it. Follow the rules of the user and the project for issues, for example templates and labels.
+2. Use the new issue ID for the file names and the `Issue` line of the findings file.
+3. Tell the user the issue ID and its link.
+
+If the creation fails, tell the user the error, continue without an issue ID and record the error in the findings file. Do not try again in a different way.
 
 ### 1. Write the findings file
 
@@ -113,6 +129,16 @@ After each change in the production code, ask yourself: "Are there enough tests 
 - Remove the tests for behavior that the work removes on purpose. Record each removed test and the reason in the findings file.
 
 Before you decide that the work is done, ask yourself the question again for the whole work, not only for the last change. Read the whole diff and make sure that each change has a test that fails when the change is removed or broken. If a test is missing, add it, run the tests and fix what fails. Only then is the work done.
+
+### New issues found during the work
+
+When you find a problem that is not part of the goal, do not fix it in this work. Examples: a bug in other code, a missing test for code that the work does not change, an outdated document, or code that you want to clean up. A fix for it makes the diff larger and mixes changes with different goals.
+
+1. Add it to the `Separate issues` section of the findings file: what the problem is, where it is with `file_path:line_number`, how you found it, and what can happen because of it.
+2. Continue the work without a stop.
+3. In PROOF, report it separately and suggest that the user creates an issue for it (see [Record and report](#5-record-and-report)).
+
+A problem is part of the work, not a separate issue, when the goal cannot be done or proved without a fix for it. Examples: a bug that makes the new tests fail, or a test failure that the change causes. Fix it, and record it as a fact found during the work. If the fix changes a selection of the user or its cost in a large way, stop as [When to stop during WORK](#when-to-stop-during-work) says.
 
 ### When to stop during WORK
 
@@ -175,6 +201,9 @@ Then do these 3 things:
    - the evidence in short: the commands that you ran and their results, for example `sbt test: 42 passed, 0 failed`
    - what you did not do or did not check, and why
    - the absolute paths of the report file and the findings file
+   - the separate issues from the findings file, in their own section after the result. For each one: the problem, where it is and why it matters.
+
+When there are separate issues, ask the user which of them to create as issues, with a choice prompt if the agent has one (multi-select, one option for each separate issue, and "Create none"). Show the issue tracker. Create only the issues that the user selects, as [Create the issue](#0-create-the-issue) says. Then add the new issue IDs and links to the `Separate issues` sections of the findings file and the report file. Creating these issues is not later work: it does not start the modes.
 
 Do not say that something works when you did not run or see it.
 
@@ -243,6 +272,10 @@ For each part of the goal: the commands that were run, their results (the releva
 
 The facts that changed how the work was done, and how they were handled.
 
+## Separate issues
+
+The problems found during the work that are not part of the goal and that the work did not fix. For each one: the problem, where it is, why it matters, and the issue ID and link when an issue was created. "None" when there are none.
+
 ## Not done or not checked
 
 What was not done or not checked, and why.
@@ -255,7 +288,7 @@ Path:
 - With an issue ID: `<output>/findings/{yyyy-MM}/{yyyy-MM-dd}-{HHmm}-issue-{id}-{short-summary}.md`
 - Without an issue ID: `<output>/findings/{yyyy-MM}/{yyyy-MM-dd}-{HHmm}-{short-summary}.md`
 
-`{HHmm}` is the current local time in 24-hour format. `{short-summary}` is a short kebab-case summary of the goal. Use the issue ID only when the user gave it, in the prompt or as the answer at the end of INNOVATE. Do not guess it.
+`{HHmm}` is the current local time in 24-hour format. `{short-summary}` is a short kebab-case summary of the goal. Use the issue ID only when the user gave it in the prompt, selected or typed it as the answer at the end of INNOVATE, or when you created the issue in WORK step 0. Do not guess it, and do not use an issue that you found in RESEARCH unless the user selected it.
 
 Content:
 
@@ -285,6 +318,10 @@ The tests that show the current behavior, the tests added for it, and their resu
 ## Facts found during the work
 
 New facts, things that were different from what was expected, and how they were handled. Include why tests were written after the code, if they were.
+
+## Separate issues
+
+The problems found during the work that are not part of the goal. The work does not fix them (see [New issues found during the work](#new-issues-found-during-the-work)). For each one: the problem, where it is with `file_path:line_number`, how it was found, why it matters, and the issue ID and link when an issue was created.
 
 ## Evidence
 
