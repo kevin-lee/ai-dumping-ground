@@ -393,6 +393,24 @@ with sync_playwright() as p:
         cur = box(tall_seq.locator(".msg.cur"))
         check("tall sequence: Previous from the start scrolls the last message into view",
               cur and cur["y"] >= view_top(tp) - 1 and cur["y"] + cur["height"] <= 900 + 1, cur)
+        # Flows without steps: no button row, and the description moves to the side panel when the flow is taller than the window.
+        plain_short, plain_tall = tp.locator("figure.viz").nth(3), tp.locator("figure.viz").nth(4)
+        p_, d = box(plain_short.locator(".viz-plot")), box(plain_short.locator(".viz-detail"))
+        check("short flow without steps: one column, description below the diagram, no button row",
+              "split" not in plain_short.get_attribute("class") and d["y"] >= p_["y"] + p_["height"] - 1 and not plain_short.locator(".viz-steps").is_visible(), (p_, d))
+        lg = box(plain_short.locator(".legend"))
+        hd = box(plain_short.locator(".viz-head"))
+        check("short flow without steps: the legend is between the title and the diagram",
+              lg and lg["y"] >= hd["y"] + hd["height"] - 1 and lg["y"] + lg["height"] <= p_["y"] + 1, (hd, lg, p_))
+        p_, d = box(plain_tall.locator(".viz-plot")), box(plain_tall.locator(".viz-detail"))
+        check("tall flow without steps: side panel with the description right of the diagram, no button row",
+              "split" in plain_tall.get_attribute("class") and d["x"] >= p_["x"] + p_["width"] - 1 and not plain_tall.locator(".viz-steps").is_visible(), (p_, d))
+        scroll_to_plot(tp, plain_tall, 0)
+        plain_tall.locator('.node[data-id="n1"]').click()
+        scroll_to_plot(tp, plain_tall, 1)
+        dd = box(plain_tall.locator(".viz-detail"))
+        check("tall flow without steps: at the bottom of the diagram, the description of the first node is on screen",
+              "Node 1 does one thing." in plain_tall.locator(".viz-detail").inner_text() and dd["y"] >= view_top(tp) - 1 and dd["y"] + dd["height"] <= 900 + 1, dd)
         scroll_to_plot(tp, tall_flow, 0.5)
         y0 = tp.evaluate("scrollY")
         tp.evaluate("document.dispatchEvent(new Event('docpage:cvd'))")
@@ -401,9 +419,10 @@ with sync_playwright() as p:
         tp.set_viewport_size({"width": 1400, "height": 2400})
         tp.wait_for_timeout(400)
         check("a window tall enough for the flow removes its side panel", "split" not in tall_flow.get_attribute("class"))
+        check("a window tall enough for the flow without steps removes its side panel", "split" not in plain_tall.get_attribute("class"))
         tp.set_viewport_size({"width": 1400, "height": 900})
         tp.wait_for_timeout(400)
-        check("a lower window brings the side panel back", "split" in tall_flow.get_attribute("class"))
+        check("a lower window brings the side panel back", "split" in tall_flow.get_attribute("class") and "split" in plain_tall.get_attribute("class"))
         tp.evaluate("dispatchEvent(new Event('beforeprint'))")
         before_print = tall_flow.get_attribute("class")
         tp.evaluate("dispatchEvent(new Event('afterprint'))")
@@ -420,6 +439,8 @@ with sync_playwright() as p:
         for name, fig in [("tall flow", tall_flow), ("tall sequence", tall_seq)]:
             s, p_ = box(fig.locator(".viz-steps")), box(fig.locator(".viz-plot"))
             check(f"{name}: print uses one column", s["y"] + s["height"] <= p_["y"] + 1, (s, p_))
+        p_, d = box(plain_tall.locator(".viz-plot")), box(plain_tall.locator(".viz-detail"))
+        check("tall flow without steps: print uses one column", d["y"] >= p_["y"] + p_["height"] - 1, (p_, d))
         tp.emulate_media(media="screen")
         check("tall figures: no script errors", not terr, terr)
         tp.close()
@@ -432,6 +453,10 @@ with sync_playwright() as p:
         tall_flow, tall_seq = np_.locator("figure.viz").nth(1), np_.locator("figure.viz").nth(2)
         check("narrow: tall flow and tall sequence use one column",
               "split" not in tall_flow.get_attribute("class") and "split" not in tall_seq.get_attribute("class"))
+        plain_tall = np_.locator("figure.viz").nth(4)
+        p_, d = box(plain_tall.locator(".viz-plot")), box(plain_tall.locator(".viz-detail"))
+        check("narrow: tall flow without steps uses one column with the description below the diagram and no button row",
+              "split" not in plain_tall.get_attribute("class") and d["y"] >= p_["y"] + p_["height"] - 1 and not plain_tall.locator(".viz-steps").is_visible(), (p_, d))
         for name, fig in [("tall flow", tall_flow), ("tall sequence", tall_seq)]:
             scroll_to_plot(np_, fig, 0.5)
             ok, detail = buttons_in_view(np_, fig)

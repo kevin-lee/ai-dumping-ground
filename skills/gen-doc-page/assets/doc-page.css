@@ -406,8 +406,9 @@ html[data-width="standard"] #btn-width g[data-w="standard"], html[data-width="wi
 .brand .lstack { max-width: 100%; min-width: 0; }
 .brand .lstack > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .flow .viz-plot svg, .seq .viz-plot svg { margin: 0 auto; }
-/* flow and sequence with steps: one column (buttons, legend, diagram, description) when it fits in the window.
+/* flow and sequence: one column (buttons, legend, diagram, description) when it fits in the window.
    With `split` (set by viz.js when it does not fit), the button row and the description move to a panel right of the diagram that stays on screen.
+   A flow without steps hides its button row, so only the description moves.
    At 900px or less, the figure uses one column and the button row sticks below the top bar. */
 .steps-body { display: grid; grid-template-columns: minmax(0, 1fr); }
 .steps-main, .steps-side { display: contents; }

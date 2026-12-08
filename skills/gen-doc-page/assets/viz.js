@@ -115,10 +115,11 @@
   }
   function topbarH() { return parseFloat(getComputedStyle(root).getPropertyValue('--topbar-h')) || 56; }
 
-  // ---------- Step buttons that stay on screen (flow and sequence) ----------
+  // ---------- Step buttons and description that stay on screen (flow and sequence) ----------
   // One column (buttons, legend, diagram, description) when it fits in the window below the top bar.
   // When it does not fit, the button row (Previous, Play, Next, Show all, count) and the description move to a panel
   // right of the diagram that stays on screen while the diagram scrolls (class `split`).
+  // A flow without steps has no button row (F.steps is hidden), so only its description moves to the panel.
   // At 900px or less and in print, the figure uses one column. At 900px or less, the button row sticks below the top bar (CSS).
   // render() draws the diagram for the current width. details() returns the HTML of every description the figure can show.
   function stepLayout(F, render, details) {
@@ -140,7 +141,9 @@
       side.appendChild(probe);
       var maxH = 0; Array.prototype.forEach.call(probe.children, function (c) { maxH = Math.max(maxH, c.getBoundingClientRect().height); });
       side.removeChild(probe);
-      return F.detail.getBoundingClientRect().top - F.steps.getBoundingClientRect().top + maxH <= innerHeight - topbarH();
+      // The button row is the first item of the one column and has no top margin, so the column starts at the top of `body`.
+      // A hidden button row has no box, so do not measure from it.
+      return F.detail.getBoundingClientRect().top - body.getBoundingClientRect().top + maxH <= innerHeight - topbarH();
     }
     // Draw in one column, and draw again with the side panel when the one column does not fit.
     // The diagram can change its size with the width (a flow can turn from left to right to top to bottom),
@@ -460,9 +463,11 @@
     }
     var groups = []; nodes.forEach(function (n) { if (n.group != null && groups.indexOf(n.group) < 0) groups.push(n.group); });
     var groupNames = spec.groups || {};
-    var sel = null, step = -1, timer = 0, layout = null;
+    var sel = null, step = -1, timer = 0, layout;
     F.labels();
-    if (steps.length) { setupSteps(); layout = stepLayout(F, draw, allDetails); }
+    // Every flow uses stepLayout(), so the description stays on screen also without steps. Without steps, the button row is empty, so hide it.
+    if (steps.length) setupSteps(); else F.steps.hidden = true;
+    layout = stepLayout(F, draw, allDetails);
     function draw() {
       var px = 13, fid = F.fid, maxW = spec.nodeWidth || (LR ? 150 : 170);
       var hasEdgeLabels = edges.some(function (e) { return e.label; });
@@ -620,8 +625,8 @@
       F.steps.querySelector('.count').textContent = step >= 0 ? (step + 1) + ' / ' + steps.length : '';
     }
     syncSteps();
-    F.draw = function () { F.labels(); syncSteps(); if (layout) layout.draw(); else draw(); };
-    if (layout) layout.draw(); else draw();
+    F.draw = function () { F.labels(); syncSteps(); layout.draw(); };
+    layout.draw();
   }
 
   // ---------- Sequence ----------
