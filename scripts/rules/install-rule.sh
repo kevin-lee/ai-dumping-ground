@@ -72,6 +72,15 @@ ALL_RULES='Clear-Writing Sandbox-Rule'
 # The outdated rules. Only --list shows them, and only --rule <name> installs them. test-install-rule.sh checks that
 # ALL_RULES and OUTDATED_RULES together have every rule in rules/.
 OUTDATED_RULES='RIPER-5-MODE'
+# The rules that the default and --rule all install: ALL_RULES without the outdated rules, also when a rule is in both
+# lists by mistake.
+current_rules=
+for x in $ALL_RULES; do
+  case " $OUTDATED_RULES " in
+    *" $x "*) ;;
+    *) current_rules="$current_rules $x" ;;
+  esac
+done
 
 usage="usage: sh $me [--apply] [--force] --agent claude|codex|chatgpt|antigravity|gemini|windsurf|devin|cursor|agents|all... [--rule <name>[,<name>...]|all]... [--project <dir>] | sh $me --print [--rule <name>[,<name>...]|all]... | sh $me --list"
 mode=dry
@@ -117,7 +126,7 @@ while [ $# -gt 0 ]; do
         r=${rest%%,*}
         rest=${rest#*,}
         case $r in
-          all) r=$ALL_RULES ;;
+          all) r=$current_rules ;;
           '' | .* | *[!A-Za-z0-9._-]*)
             die 2 "bad rule name: '$r'. Use the file name in rules/ without .md, names separated by commas, or all" ;;
         esac
@@ -141,9 +150,9 @@ done
 
 if [ "$mode" = list ]; then
   [ -z "$agents" ] && [ -z "$project" ] && [ -z "$rules" ] && ! $force || die 2 "$usage"
-  rules="$ALL_RULES $OUTDATED_RULES"
+  rules="$current_rules $OUTDATED_RULES"
 fi
-[ -n "$rules" ] || rules=$ALL_RULES
+[ -n "$rules" ] || rules=$current_rules
 if [ "$mode" = list ]; then
   :
 elif [ "$mode" = print ]; then
