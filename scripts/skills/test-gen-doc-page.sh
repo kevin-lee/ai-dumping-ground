@@ -144,7 +144,8 @@ for v in "three:en,ko,ja" "five:en,ko,ja,zh-Hans,fr"; do
   fi
 done
 
-# Figures with steps that are taller than the window: a top-to-bottom flow with 14 nodes, a short flow and a sequence with 26 messages.
+# Figures that are taller than the window: a top-to-bottom flow with 14 nodes, a short flow and a sequence with 26 messages, all with steps,
+# and the same short flow and tall flow without steps.
 mkdir -p "$TMP/tall/sections"
 printf '{"id":"tall","title":"Tall figures","languages":["en"]}\n' > "$TMP/tall/doc-page.json"
 printf '[]\n' > "$TMP/tall/glossary.json"
@@ -158,8 +159,10 @@ const short = { title: "Short flow", groups: { x: "X", y: "Y" }, nodes: [{ id: "
   edges: [{ from: "a", to: "b" }], steps: [{ nodes: ["a", "b"], text: "A calls B." }] };
 const seq = { title: "Tall sequence", actors: [{ id: "c", label: "Client" }, { id: "s", label: "Server" }],
   messages: Array.from({ length: 26 }, (_, i) => ({ from: i % 2 ? "s" : "c", to: i % 2 ? "c" : "s", label: "call " + (i + 1), reply: i % 2 === 1 })) };
+const noSteps = (s, title) => Object.assign({}, s, { title, steps: undefined });
 const fig = (t, s) => "<viz type=\"" + t + "\">" + JSON.stringify(s) + "</viz>\n";
-require("fs").writeFileSync(process.argv[1], "<h2>Figures</h2>\n" + "<p>Start.</p>\n".repeat(30) + "<p>Short.</p>\n" + fig("flow", short) + "<p>Tall.</p>\n" + fig("flow", tall) + "<p>Sequence.</p>\n" + fig("sequence", seq) + "<p>End.</p>\n".repeat(30));
+require("fs").writeFileSync(process.argv[1], "<h2>Figures</h2>\n" + "<p>Start.</p>\n".repeat(30) + "<p>Short.</p>\n" + fig("flow", short) + "<p>Tall.</p>\n" + fig("flow", tall) + "<p>Sequence.</p>\n" + fig("sequence", seq) +
+  "<p>Short without steps.</p>\n" + fig("flow", noSteps(short, "Short flow without steps")) + "<p>Tall without steps.</p>\n" + fig("flow", noSteps(tall, "Tall flow without steps")) + "<p>End.</p>\n".repeat(30));
 ' "$TMP/tall/sections/01-figures.html"
 if ! node "$SKILL/scripts/build.mjs" --source "$TMP/tall" --out "$TMP/page/tall.html" --no-highlight >/dev/null 2>&1; then
   echo "FAIL: build of the tall figures example"; fails=$((fails + 1))
