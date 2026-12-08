@@ -194,6 +194,7 @@ sh scripts/rules/install-rule.sh --agent claude --agent codex            # dry r
 sh scripts/rules/install-rule.sh --apply --agent claude --agent codex    # write
 sh scripts/rules/install-rule.sh --apply --agent all                     # every global agent
 sh scripts/rules/install-rule.sh --print                                 # print the rule texts
+sh scripts/rules/install-rule.sh --list                                  # list the rules
 ```
 
 Or run it from GitHub:
@@ -226,6 +227,7 @@ sh scripts/rules/install-rule.sh --apply --agent claude --rule Clear-Writing --r
 Options:
 
 - `--rule <names>`: install `rules/<name>.md` for each name. Give one name, or names separated by commas, for example `--rule Clear-Writing,Sandbox-Rule`. `all` means all current rules, the same as no `--rule`. You can give `--rule` more than once. The script installs the rules in the order given, and each rule once.
+- `--list`: print one line for each rule in `rules/`: the name and the title, which is the first `# ` heading. The current rules come first, then the outdated rules, marked `(outdated)`. It reads each rule, or downloads it when you run the script from GitHub. It cannot be combined with other options.
 - `--force`: replace a rule file of `claude` or `windsurf` that has the same name but that the script did not write. The script backs it up first.
 - `--project <dir>`: the project folder for `agents`. The default is the root of the Git repository of the current folder, or the current folder outside Git.
 

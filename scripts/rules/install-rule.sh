@@ -5,6 +5,7 @@
 #   sh install-rule.sh --agent <agent>... [--rule <names>]... [--project <dir>]           dry run. Print what would change
 #   sh install-rule.sh --apply --agent <agent>... [--rule <names>]... [--project <dir>]   write the rules
 #   sh install-rule.sh --print [--rule <names>]...                                        print the rule text
+#   sh install-rule.sh --list                                                             list the rules
 #
 # Agents:
 #   claude       ${CLAUDE_CONFIG_DIR:-~/.claude}/rules/<name>.md, one file for each rule, with the rule between markers
@@ -22,6 +23,8 @@
 #                read it. There is no standard global AGENTS.md
 #   all          claude, codex, antigravity, windsurf and cursor. Not agents, because it changes a project
 #
+# --list           print one line for each rule: the name and the title (the first "# " heading). The current rules
+#                  come first, then the outdated rules, marked "(outdated)". It reads or downloads each rule
 # --rule <names>   the rule files rules/<name>.md: one name, or names separated by commas, for example
 #                  Clear-Writing,Sandbox-Rule. "all" is every current rule. --rule can be given more than once. The
 #                  script installs the rules in the order given, each one once. Default: all. The current rules are
@@ -66,8 +69,11 @@ die() { # exit code, message
 # The current rules, for --rule all and the default, in the order of rules/README.md. RIPER-5-MODE is outdated, so it
 # is not in the list. test-install-rule.sh checks the list against rules/.
 ALL_RULES='Clear-Writing Sandbox-Rule'
+# The outdated rules. Only --list shows them, and only --rule <name> installs them. test-install-rule.sh checks that
+# ALL_RULES and OUTDATED_RULES together have every rule in rules/.
+OUTDATED_RULES='RIPER-5-MODE'
 
-usage="usage: sh $me [--apply] [--force] --agent claude|codex|chatgpt|antigravity|gemini|windsurf|devin|cursor|agents|all... [--rule <name>[,<name>...]|all]... [--project <dir>] | sh $me --print [--rule <name>[,<name>...]|all]..."
+usage="usage: sh $me [--apply] [--force] --agent claude|codex|chatgpt|antigravity|gemini|windsurf|devin|cursor|agents|all... [--rule <name>[,<name>...]|all]... [--project <dir>] | sh $me --print [--rule <name>[,<name>...]|all]... | sh $me --list"
 mode=dry
 force=false
 agents=
@@ -81,6 +87,9 @@ while [ $# -gt 0 ]; do
     --print)
       [ "$mode" = dry ] || die 2 "$usage"
       mode=print ;;
+    --list)
+      [ "$mode" = dry ] || die 2 "$usage"
+      mode=list ;;
     --force)
       force=true ;;
     --agent)
@@ -130,8 +139,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+if [ "$mode" = list ]; then
+  [ -z "$agents" ] && [ -z "$project" ] && [ -z "$rules" ] && ! $force || die 2 "$usage"
+  rules="$ALL_RULES $OUTDATED_RULES"
+fi
 [ -n "$rules" ] || rules=$ALL_RULES
-if [ "$mode" = print ]; then
+if [ "$mode" = list ]; then
+  :
+elif [ "$mode" = print ]; then
   [ -z "$agents" ] && [ -z "$project" ] || die 2 "$usage"
 else
   [ -n "$agents" ] || die 2 "choose at least one agent. $usage"
@@ -184,6 +199,28 @@ fi
 start_marker() { printf '<!-- rule:%s:start -->' "$1"; }
 end_marker() { printf '<!-- rule:%s:end -->' "$1"; }
 
+# The first "# " heading of a rule, or its name when it has none.
+rule_title() { # rule
+  t=$(sed -n 's/^# *//p' "$work/r/$1.md" | head -n 1)
+  [ -n "$t" ] || t=$1
+  printf '%s\n' "$t"
+}
+
+if [ "$mode" = list ]; then
+  width=0
+  for r in $rules; do
+    [ "${#r}" -le "$width" ] || width=${#r}
+  done
+  for r in $rules; do
+    case " $OUTDATED_RULES " in
+      *" $r "*) outdated=' (outdated)' ;;
+      *) outdated= ;;
+    esac
+    printf "%-${width}s  %s%s\n" "$r" "$(rule_title "$r")" "$outdated"
+  done
+  exit 0
+fi
+
 # For each rule <name>:
 #   <name>.block        the rule between its markers
 #   <name>.devin        the block with front matter for Devin Desktop. The description is the first "# " heading
@@ -191,8 +228,7 @@ end_marker() { printf '<!-- rule:%s:end -->' "$1"; }
 for r in $rules; do
   rf=$work/r/$r
   { start_marker "$r"; printf '\n'; cat "$rf.md"; end_marker "$r"; printf '\n'; } >"$rf.block"
-  title=$(sed -n 's/^# *//p' "$rf.md" | head -n 1)
-  [ -n "$title" ] || title=$r
+  title=$(rule_title "$r")
   {
     printf '%s\n' '---' 'trigger: always_on'
     printf 'description: %s\n' "$(printf '%s' "$title" | sed 's/["\\]/\\&/g; s/.*/"&"/')"
