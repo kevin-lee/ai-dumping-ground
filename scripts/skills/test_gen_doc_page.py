@@ -330,8 +330,130 @@ with sync_playwright() as p:
         hp.wait_for_timeout(300)
         check("param page: ?lang-mode=on shows the language button", hp.is_visible("#btn-lang"))
 
+    # Figures with steps that are taller than the window: the step buttons stay on screen.
+    tall = page_path.with_name("tall.html")
+    if tall.exists():
+        step_actions = ["prev", "play", "next", "all"]
+
+        def box(loc):
+            return loc.bounding_box()
+
+        def view_top(pg_):
+            return pg_.evaluate("document.querySelector('.topbar').getBoundingClientRect().bottom")
+
+        def buttons_in_view(pg_, fig):
+            top, h = view_top(pg_), pg_.evaluate("innerHeight")
+            bs = [box(fig.locator(f'.viz-steps button[data-a="{a}"]')) for a in step_actions]
+            return all(b and b["y"] >= top - 1 and b["y"] + b["height"] <= h + 1 for b in bs), [(round(b["y"]), round(b["height"])) for b in bs if b]
+
+        def scroll_to_plot(pg_, fig, where):
+            # where = 0: top of the diagram at the top of the window, 1: bottom of the diagram at the bottom, 0.5: middle of the diagram in the middle.
+            fig.evaluate("(f, w) => { const r = f.querySelector('.viz-plot').getBoundingClientRect(); scrollTo(0, scrollY + r.top + r.height * w - innerHeight * w); }", where)
+            pg_.wait_for_timeout(150)
+
+        def hot_nodes_in_view(pg_, fig, below):
+            r = fig.evaluate("f => { const rs = [...f.querySelectorAll('.node.hot')].map(n => n.getBoundingClientRect()); return rs.length ? [Math.min(...rs.map(r => r.top)), Math.max(...rs.map(r => r.bottom))] : null; }")
+            return bool(r) and r[0] >= below - 1 and r[1] <= pg_.evaluate("innerHeight") + 1, r
+
+        def click_steps(pg_, fig, count):
+            for _ in range(count):
+                fig.locator('.viz-steps button[data-a="next"]').click()
+            pg_.wait_for_timeout(900)
+
+        tp = ctx.new_page()
+        terr = []
+        tp.on("pageerror", lambda e: terr.append(str(e)))
+        tp.goto(tall.as_uri()); tp.wait_for_timeout(400)
+        short_flow, tall_flow, tall_seq = (tp.locator("figure.viz").nth(i) for i in range(3))
+        s, p_, d = box(short_flow.locator(".viz-steps")), box(short_flow.locator(".viz-plot")), box(short_flow.locator(".viz-detail"))
+        check("short flow: one column, buttons above and description below the diagram",
+              "split" not in short_flow.get_attribute("class") and s["y"] + s["height"] <= p_["y"] + 1 and d["y"] >= p_["y"] + p_["height"] - 1, (s, p_, d))
+        lg = box(short_flow.locator(".legend"))
+        check("short flow: the buttons are above the legend, and the legend is above the diagram",
+              lg and s["y"] + s["height"] <= lg["y"] + 1 and lg["y"] + lg["height"] <= p_["y"] + 1, (s, lg, p_))
+        s, p_ = box(tall_seq.locator(".viz-steps")), box(tall_seq.locator(".viz-plot"))
+        check("tall sequence: side panel right of the diagram", "split" in tall_seq.get_attribute("class") and s["x"] >= p_["x"] + p_["width"] - 1, (s, p_))
+        s, p_, d = box(tall_flow.locator(".viz-steps")), box(tall_flow.locator(".viz-plot")), box(tall_flow.locator(".viz-detail"))
+        check("tall flow: side panel right of the diagram",
+              "split" in tall_flow.get_attribute("class") and s["x"] >= p_["x"] + p_["width"] - 1 and d["x"] >= p_["x"] + p_["width"] - 1, (s, p_, d))
+        check("tall flow: the side panel has Previous, Play, Next, Show all and the count",
+              all(tall_flow.locator(f'.viz-steps button[data-a="{a}"]').count() == 1 for a in step_actions) and tall_flow.locator(".viz-steps .count").count() == 1)
+        scroll_to_plot(tp, tall_flow, 1)
+        ok, detail = buttons_in_view(tp, tall_flow)
+        dd = box(tall_flow.locator(".viz-detail"))
+        check("tall flow: at the bottom of the diagram, the step buttons and the description are on screen",
+              ok and dd["y"] >= view_top(tp) - 1 and dd["y"] + dd["height"] <= 900 + 1, (detail, dd))
+        scroll_to_plot(tp, tall_flow, 0)
+        click_steps(tp, tall_flow, 2)
+        ok, r = hot_nodes_in_view(tp, tall_flow, view_top(tp))
+        check("tall flow: Next scrolls the highlighted nodes into view", ok and "2 /" in tall_flow.locator(".viz-steps .count").inner_text(), r)
+        scroll_to_plot(tp, tall_seq, 0)
+        tall_seq.locator('.viz-steps button[data-a="prev"]').click()
+        tp.wait_for_timeout(900)
+        cur = box(tall_seq.locator(".msg.cur"))
+        check("tall sequence: Previous from the start scrolls the last message into view",
+              cur and cur["y"] >= view_top(tp) - 1 and cur["y"] + cur["height"] <= 900 + 1, cur)
+        scroll_to_plot(tp, tall_flow, 0.5)
+        y0 = tp.evaluate("scrollY")
+        tp.evaluate("document.dispatchEvent(new Event('docpage:cvd'))")
+        tp.wait_for_timeout(100)
+        check("tall flow: a redraw keeps the scroll position", tp.evaluate("scrollY") == y0, (y0, tp.evaluate("scrollY")))
+        tp.set_viewport_size({"width": 1400, "height": 2400})
+        tp.wait_for_timeout(400)
+        check("a window tall enough for the flow removes its side panel", "split" not in tall_flow.get_attribute("class"))
+        tp.set_viewport_size({"width": 1400, "height": 900})
+        tp.wait_for_timeout(400)
+        check("a lower window brings the side panel back", "split" in tall_flow.get_attribute("class"))
+        tp.evaluate("dispatchEvent(new Event('beforeprint'))")
+        before_print = tall_flow.get_attribute("class")
+        tp.evaluate("dispatchEvent(new Event('afterprint'))")
+        check("beforeprint removes the side panel and afterprint brings it back",
+              "split" not in before_print and "split" in tall_flow.get_attribute("class"), before_print)
+        # One column: the step buttons are near the bottom of the window and the diagram is below it. Next shows the whole figure.
+        short_flow.evaluate("f => scrollTo(0, scrollY + f.querySelector('.viz-steps').getBoundingClientRect().bottom - innerHeight + 10)")
+        tp.wait_for_timeout(150)
+        click_steps(tp, short_flow, 1)
+        fb = box(short_flow.locator(".steps-body"))
+        check("short flow: Next scrolls the whole figure into view", fb["y"] >= view_top(tp) - 1 and fb["y"] + fb["height"] <= 900 + 1, fb)
+        tp.emulate_media(media="print")
+        tp.wait_for_timeout(100)
+        for name, fig in [("tall flow", tall_flow), ("tall sequence", tall_seq)]:
+            s, p_ = box(fig.locator(".viz-steps")), box(fig.locator(".viz-plot"))
+            check(f"{name}: print uses one column", s["y"] + s["height"] <= p_["y"] + 1, (s, p_))
+        tp.emulate_media(media="screen")
+        check("tall figures: no script errors", not terr, terr)
+        tp.close()
+
+        narrow = browser.new_context(viewport={"width": 600, "height": 800}, color_scheme="light")
+        np_ = narrow.new_page()
+        nerr = []
+        np_.on("pageerror", lambda e: nerr.append(str(e)))
+        np_.goto(tall.as_uri()); np_.wait_for_timeout(400)
+        tall_flow, tall_seq = np_.locator("figure.viz").nth(1), np_.locator("figure.viz").nth(2)
+        check("narrow: tall flow and tall sequence use one column",
+              "split" not in tall_flow.get_attribute("class") and "split" not in tall_seq.get_attribute("class"))
+        for name, fig in [("tall flow", tall_flow), ("tall sequence", tall_seq)]:
+            scroll_to_plot(np_, fig, 0.5)
+            ok, detail = buttons_in_view(np_, fig)
+            check(f"narrow: {name}: in the middle of the diagram, the step buttons are on screen", ok, detail)
+        scroll_to_plot(np_, tall_flow, 0)
+        click_steps(np_, tall_flow, 2)
+        bar = box(tall_flow.locator(".viz-steps"))
+        ok, r = hot_nodes_in_view(np_, tall_flow, bar["y"] + bar["height"])
+        check("narrow: tall flow: Next scrolls the highlighted nodes into view below the button bar", ok, (r, bar))
+        scroll_to_plot(np_, tall_seq, 0)
+        tall_seq.locator('.viz-steps button[data-a="prev"]').click()
+        np_.wait_for_timeout(900)
+        cur, bar = box(tall_seq.locator(".msg.cur")), box(tall_seq.locator(".viz-steps"))
+        check("narrow: tall sequence: Previous from the start scrolls the last message into view below the button bar",
+              cur and cur["y"] >= bar["y"] + bar["height"] - 1 and cur["y"] + cur["height"] <= 800 + 1, (cur, bar))
+        if shots:
+            np_.screenshot(path=str(shots / "narrow-tall-flow.png"))
+        check("narrow: no script errors", not nerr, nerr)
+        narrow.close()
+
     # A page without lang-mode=on hides the button when doc-page.json says "param".
-    mobile = browser.new_context(viewport={"width": 400, "height": 860}, color_scheme="dark")
+    mobile =browser.new_context(viewport={"width": 400, "height": 860}, color_scheme="dark")
     mp = mobile.new_page()
     mp.goto(url)
     mp.wait_for_timeout(300)

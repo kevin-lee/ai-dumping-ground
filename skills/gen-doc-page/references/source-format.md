@@ -155,7 +155,7 @@ One value per category in each series. Use `horizontal` for long category names.
 - The layout is automatic. Without `direction` the figure is left to right when it fits, else top to bottom. `"LR"` or `"TB"` forces one.
 - `shape`: `box` (default), `pill` (start or end, a person), `db` (storage), `square`, `dashed` (optional or external).
 - `group` colors the node and adds a legend entry. `desc` shows when a reader selects the node, with the incoming and outgoing nodes.
-- `steps` (optional) adds Previous, Play, Next and Show all. Each step highlights its nodes and either the listed `edges` (`"from>to"`) or every edge between its nodes, and shows its `text`.
+- `steps` (optional) adds Previous, Play, Next and Show all. Each step highlights its nodes and either the listed `edges` (`"from>to"`) or every edge between its nodes, and shows its `text`. A flow with `steps` keeps its step buttons on screen when it is taller than the window (see [Figures taller than the window](#figures-taller-than-the-window)).
 - Keep labels short (2 to 4 words). Put the explanation in `desc`. Up to about 12 nodes per figure. Split a bigger system into two figures.
 
 ### sequence
@@ -172,7 +172,17 @@ One value per category in each series. Use `horizontal` for long category names.
 
 `reply: true` draws a dashed arrow. A message to the same actor draws a loop. The step buttons walk through the messages and show the `note`. `hint` sets the text that shows before the reader selects a message.
 
-The step buttons are above the diagram and the description is below it. When the buttons, the diagram and the longest `note` do not fit in the window together, the buttons and the description move to a panel right of the diagram. The panel stays on screen while the reader scrolls the diagram, and Previous, Next and Play scroll the current message into view. Below 900px the figure always uses one column.
+The step buttons keep their place on screen when the diagram is taller than the window (see [Figures taller than the window](#figures-taller-than-the-window)).
+
+#### Figures taller than the window
+
+This applies to a `flow` with `steps` and to every `sequence`.
+
+- The step buttons (Previous, Play, Next, Show all and the step count) are above the diagram, and the description is below it.
+- When the buttons, the diagram and the longest description do not fit in the window together, the buttons and the description move to a panel right of the diagram. The panel stays on screen while the reader scrolls the diagram.
+- At 900px window width or less, the figure always uses one column, and the button row sticks below the top bar while the figure is on screen.
+- Previous, Next and Play scroll the current message or the nodes of the current step into view.
+- Print always uses one column.
 
 The widest actor label sets the minimum column width (at least 110px). With the side panel, a diagram with 5 or more actors can scroll sideways in the standard page width. Keep actor labels short, and keep the number of actors small.
 
