@@ -519,6 +519,34 @@ else
   skip "multiple rules, remote and windsurf" "no curl"
 fi
 
+# --- outdated rules are never in all ---
+
+# A copy of the installer whose ALL_RULES also has the outdated RIPER-5-MODE, as after a mistake in the list.
+CASE=$(new_case outdated-in-all)
+mkdir -p "$CASE/repo/scripts/rules" "$CASE/home/.claude"
+ln -s "$RULES" "$CASE/repo/rules"
+sed "s/^ALL_RULES='\(.*\)'\$/ALL_RULES='\1 RIPER-5-MODE'/" "$INSTALLER" >"$CASE/repo/scripts/rules/install-rule.sh"
+check "outdated in ALL_RULES: the copy has it" \
+  "$(grep -qx "ALL_RULES='.* RIPER-5-MODE'" "$CASE/repo/scripts/rules/install-rule.sh"; echo $?)"
+for spec in '' all Sandbox-Rule,all; do
+  rm -rf "$CASE/home/.claude/rules"
+  (cd "$CASE/project" && env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u RULE_BASE_URL HOME="$CASE/home" TMPDIR="$CASE/tmp" \
+    "$SH_UNDER_TEST" "$CASE/repo/scripts/rules/install-rule.sh" --apply --agent claude ${spec:+--rule "$spec"} \
+    >"$CASE/out" 2>"$CASE/err"; echo $? >"$CASE/rc")
+  check "outdated in ALL_RULES, --rule '${spec}': exit 0" "$([ "$(rc "$CASE")" = 0 ]; echo $?)"
+  check "outdated in ALL_RULES, --rule '${spec}': installs only the current rules" \
+    "$([ "$(cd "$CASE/home/.claude/rules" && ls | sed 's/\.md$//' | LC_ALL=C sort)" = "$(current_rules)" ]; echo $?)"
+done
+rm -rf "$CASE/home/.claude/rules"
+(cd "$CASE/project" && env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u RULE_BASE_URL HOME="$CASE/home" TMPDIR="$CASE/tmp" \
+  "$SH_UNDER_TEST" "$CASE/repo/scripts/rules/install-rule.sh" --apply --agent claude --rule all,RIPER-5-MODE \
+  >"$CASE/out" 2>"$CASE/err"; echo $? >"$CASE/rc")
+check "outdated rule named with --rule: still installed" "$([ -f "$CASE/home/.claude/rules/RIPER-5-MODE.md" ]; echo $?)"
+(cd "$CASE/project" && env -u RULE_BASE_URL HOME="$CASE/home" TMPDIR="$CASE/tmp" \
+  "$SH_UNDER_TEST" "$CASE/repo/scripts/rules/install-rule.sh" --list >"$CASE/out" 2>"$CASE/err"; echo $? >"$CASE/rc")
+check "outdated in ALL_RULES, --list: shows it once, as outdated" \
+  "$([ "$(grep -c '^RIPER-5-MODE ' "$CASE/out")" = 1 ] && grep -q '^RIPER-5-MODE .*(outdated)$' "$CASE/out"; echo $?)"
+
 # --- --list ---
 
 CASE=$(new_case list)
