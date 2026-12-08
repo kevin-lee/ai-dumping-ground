@@ -519,6 +519,47 @@ else
   skip "multiple rules, remote and windsurf" "no curl"
 fi
 
+# --- --list ---
+
+CASE=$(new_case list)
+run "$CASE" --list
+check "--list: exit 0" "$([ "$(rc "$CASE")" = 0 ]; echo $?)"
+check "--list: one line for each rule in rules/ except README.md" \
+  "$([ "$(cut -d' ' -f1 "$CASE/out" | LC_ALL=C sort)" = "$( (cd "$RULES" && ls ./*.md | sed 's|^\./||; s/\.md$//' | grep -vx README) | LC_ALL=C sort)" ]; echo $?)"
+check "--list: the name, then the title of each current rule" \
+  "$(grep -qx 'Clear-Writing  Clear Writing' "$CASE/out" && grep -qx 'Sandbox-Rule   Git Push in a Sandbox' "$CASE/out"; echo $?)"
+check "--list: marks the outdated rule" \
+  "$(grep -qx 'RIPER-5-MODE   RIPER-5 MODE: STRICT OPERATIONAL PROTOCOL (outdated)' "$CASE/out"; echo $?)"
+check "--list: only RIPER-5-MODE is outdated" "$([ "$(grep -c '(outdated)$' "$CASE/out")" = 1 ]; echo $?)"
+check "--list: the current rules come first" "$([ "$(tail -n 1 "$CASE/out" | cut -d' ' -f1)" = RIPER-5-MODE ]; echo $?)"
+check "--list: the current rules are the default rules" \
+  "$([ "$(grep -v '(outdated)$' "$CASE/out" | cut -d' ' -f1 | LC_ALL=C sort)" = "$(current_rules)" ]; echo $?)"
+check "--list: nothing on stderr" "$([ ! -s "$CASE/err" ]; echo $?)"
+cp "$CASE/out" "$CASE/clone-list"
+for opts in '--agent claude' --apply --print '--rule Clear-Writing' '--project .' --force; do
+  # shellcheck disable=SC2086 # split the options on purpose
+  run "$CASE" --list $opts
+  check "--list with $opts: exit 2" "$([ "$(rc "$CASE")" = 2 ]; echo $?)"
+done
+run "$CASE" --print --list
+check "--print with --list: exit 2" "$([ "$(rc "$CASE")" = 2 ]; echo $?)"
+
+if command -v curl >/dev/null 2>&1; then
+  run_remote "$CASE" "file://$RULES" --list
+  check "remote --list: the same output as in a clone" "$(cmp -s "$CASE/out" "$CASE/clone-list"; echo $?)"
+  mkdir -p "$CASE/partial"
+  cp "$RULE" "$RULE2" "$CASE/partial/"
+  run_remote "$CASE" "file://$CASE/partial" --list
+  check "remote --list, one download fails: exit 1" "$([ "$(rc "$CASE")" = 1 ]; echo $?)"
+  check "remote --list, one download fails: prints no list" "$([ ! -s "$CASE/out" ]; echo $?)"
+  printf 'No heading here.\n' >"$CASE/partial/RIPER-5-MODE.md"
+  run_remote "$CASE" "file://$CASE/partial" --list
+  check "--list, a rule without a heading: the name is the title" \
+    "$(grep -qx 'RIPER-5-MODE   RIPER-5-MODE (outdated)' "$CASE/out"; echo $?)"
+else
+  skip "remote --list" "no curl"
+fi
+
 CASE=""
 echo
 echo "passed: $PASSES, failed: $FAILS, skipped: $SKIPS"
