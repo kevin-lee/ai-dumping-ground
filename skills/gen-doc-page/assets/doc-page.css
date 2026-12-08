@@ -406,18 +406,28 @@ html[data-width="standard"] #btn-width g[data-w="standard"], html[data-width="wi
 .brand .lstack { max-width: 100%; min-width: 0; }
 .brand .lstack > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .flow .viz-plot svg, .seq .viz-plot svg { margin: 0 auto; }
-/* sequence: one column (buttons, diagram, description) when it fits in the window.
-   With `split` (set by viz.js when it does not fit), the buttons and the description move to a panel right of the diagram that stays on screen. */
-.seq-body { display: grid; grid-template-columns: minmax(0, 1fr); }
-.seq-side { display: contents; }
-.seq-side .viz-steps { order: -1; }
-.seq-side .viz-detail { overflow-wrap: anywhere; }
-.seq.split .seq-body { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 12px; align-items: start; }
-.seq.split .seq-side { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column; gap: .6em; max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; }
-.seq.split .seq-side .viz-steps, .seq.split .seq-side .viz-detail { margin: 0; }
+/* flow and sequence with steps: one column (buttons, legend, diagram, description) when it fits in the window.
+   With `split` (set by viz.js when it does not fit), the button row and the description move to a panel right of the diagram that stays on screen.
+   At 900px or less, the figure uses one column and the button row sticks below the top bar. */
+.steps-body { display: grid; grid-template-columns: minmax(0, 1fr); }
+.steps-main, .steps-side { display: contents; }
+.steps-side .viz-steps { order: -1; }
+.steps-side .viz-detail { overflow-wrap: anywhere; }
+.viz.split .steps-body { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 12px; align-items: start; }
+.viz.split .steps-main { display: block; min-width: 0; }
+.viz.split .steps-side { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column; gap: .6em; max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; }
+.viz.split .steps-side .viz-steps, .viz.split .steps-side .viz-detail { margin: 0; }
 /* `.page` zooms by --fs, and the zoom scales `top` and `max-height` too. Divide by --fs so the panel stays just below the top bar. */
-@supports (zoom: 1) { .seq.split .seq-side { top: calc((var(--topbar-h) + 12px) / var(--fs)); max-height: calc((100vh - var(--topbar-h) - 24px) / var(--fs)); } }
-@media print { .seq.split .seq-body { grid-template-columns: minmax(0, 1fr); } .seq.split .seq-side { display: contents; } }
+@supports (zoom: 1) { .viz.split .steps-side { top: calc((var(--topbar-h) + 12px) / var(--fs)); max-height: calc((100vh - var(--topbar-h) - 24px) / var(--fs)); } }
+@media (max-width: 900px) {
+  .steps-side .viz-steps { position: sticky; top: var(--topbar-h); z-index: 2; background: var(--surface); padding: 6px 0; margin-bottom: .3em; box-shadow: 0 1px 0 var(--line); }
+  @supports (zoom: 1) { .steps-side .viz-steps { top: calc(var(--topbar-h) / var(--fs)); } }
+}
+@media print {
+  .viz.split .steps-body { grid-template-columns: minmax(0, 1fr); }
+  .viz.split .steps-main, .viz.split .steps-side { display: contents; }
+  .steps-side .viz-steps { position: static; box-shadow: none; }
+}
 
 /* Floating panels: text size, Code view, shortcuts. They stay open while the reader uses the page. */
 .pop.floating { position: fixed; right: auto; z-index: 80; width: 300px; max-width: calc(100vw - 16px); }
