@@ -1,6 +1,6 @@
 ---
 name: kapability
-description: A work protocol for code changes that goes from research to options to finished, proven work. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapability.
+description: A work protocol for code changes that goes from research to options to finished, proven work. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapability.
 disable-model-invocation: true
 ---
 
@@ -30,6 +30,7 @@ Purpose: understand the goal and the current state of the code.
 - Do not change files in this mode.
 - Write what you found as facts, with `file_path:line_number` references.
 - If the user did not give an issue ID, look for one. Look in the branch name, the recent commit messages and the open issues of the project's issue tracker that match the goal, for example with `gh issue list --search "<words of the goal>"`. Do not create an issue in this mode. Use what you find in the issue ID question at the end of INNOVATE.
+- Find the format and lint requirements of the project (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)).
 
 Then ask for the facts that are missing. Ask only for facts that only the user has and that you cannot find yourself. For example:
 
@@ -73,6 +74,7 @@ In the same prompt, ask:
   3. "No issue ID".
   4. "Other": the user types the ID or the link.
 - where to store the files, if the folder is not chosen yet (see [OUTPUT FOLDER](#output-folder)).
+- which format and lint checks the work must pass, when they are not in the memory of the agent (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)).
 
 If the user asks a question or adds a requirement, answer it, change the options if necessary and ask again. When the selections are made, go to WORK.
 
@@ -98,12 +100,14 @@ Before you change a file of the project, write the findings file (see [Findings 
 
 When you find a new fact during the work, add it to the findings file and continue. A new fact does not need a plan update or a stop.
 
+In the `Baseline` section, record the commit where the work starts (`git rev-parse HEAD`) and the files that have uncommitted changes before the work (`git status --short`). Step 6 and step 7 use them.
+
 ### 2. Make sure that tests pin the current behavior
 
 Before you change production code, make sure that the current tests are sufficient to show the current behavior of the code that you will change. Then you can compare the behavior before and after the change.
 
 1. Find the tests that cover the code that you will change.
-2. Run them and record the result. If tests fail before your change, record which ones and the error, so that you do not mix them up with failures that your change causes.
+2. Run them and record the result. If tests fail before your change, record which ones and the error, so that you do not mix them up with failures that your change causes. Also run the check commands of the format and lint requirements (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)), and record which files fail before your change. Do not fix them now (see [Fix the formatting and lint problems](#7-fix-the-formatting-and-lint-problems)).
 3. If the behavior that you will change or that can break is not tested, add tests for the current behavior first. These tests must pass on the current code. Run them and record the result.
 
 Use the test framework that the project uses.
@@ -130,6 +134,41 @@ After each change in the production code, ask yourself: "Are there enough tests 
 
 Before you decide that the work is done, ask yourself the question again for the whole work, not only for the last change. Read the whole diff and make sure that each change has a test that fails when the change is removed or broken. If a test is missing, add it, run the tests and fix what fails. Only then is the work done.
 
+### 6. Commit the work
+
+When the work is done (step 5), commit it. Do not push. Do not ask for a permission to commit. The commit is part of the work.
+
+1. If the current branch is the default branch of the project, for example `main`, create a new branch first. Follow the rules of the user and the project for branch names. If there are none, use the issue ID and the short summary of the findings file, for example `issue-123-improve-ux`. Else commit on the current branch.
+2. Commit only the files that the work changed. Do not commit the changes that were in the working tree before the work (see the `Baseline` section of the findings file). Do not commit files that can contain secrets, for example `.env` or credential files.
+3. Write the commit message with the rules of the user and the project. If there are none, follow the format of the recent commit messages. Put the issue ID in the message when the project does that.
+4. When the work has groups of changes with different purposes, you can make one commit for each group. For example, one commit for a refactoring that the change needs and one commit for the new behavior. Make each commit build and pass its tests when you can.
+5. Record the branch, and the hash and the message of each commit, in the `Commits` section of the findings file.
+
+If the project is not a Git repository, or the rules of the user or the project say not to commit, do not commit. Do step 7 without commits, and record why in the findings file.
+
+When you come back to WORK later, for example from PROOF, commit the new changes too. Squash a change into the commit that it belongs to, as step 7 says for fixes, or make a new commit when it is a new group. Then do step 7 again.
+
+### 7. Fix the formatting and lint problems
+
+Formatting problems and lint failures can occur after each change. Do not fix them in steps 2 to 5. Fix them once, after the commit in step 6.
+
+A formatting problem or a lint failure does not need an issue. Do not record it in `Separate issues`, and do not ask the user to create an issue for it.
+
+1. Run the check commands of the format and lint requirements (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)). If the requirements say that the project needs no checks, record that and go to PROOF.
+2. If a check fails in the files that the work changed, fix it with the fix commands of the requirements, or by hand when no tool fixes it.
+   - Run each fix command in its own call. One failure can stop the commands after it in the same call. For example, in Scala with sbt, `sbt scalafixAll scalafmtAll` stops when `scalafixAll` finds a lint error that it cannot fix, so `scalafmtAll` does not run.
+   - Run the lint fix before the formatter, because a lint fix can change the format.
+   - Keep only the fixes in the files that the work changed. Undo the changes of the tool in the other files, but do not undo the changes that were in those files before the work.
+3. Run the checks and the tests again. Fix what fails.
+4. Commit the fixes, then squash them into the work commits:
+   - With one work commit: stage only the fixes and run `git commit --amend --no-edit`.
+   - With more than one work commit: commit the fixes of each file with `git commit --fixup <commit>`. `<commit>` is the last work commit that changed the file: `git log -1 --format=%h <commit where the work started>..HEAD -- <file>`. A fixup into an earlier commit can conflict in the rebase when a later commit changed the same lines. Then run `git -c sequence.editor=: rebase -i --autosquash <commit where the work started>`. The `sequence.editor=:` setting makes the rebase run without an editor. If the working tree has changes from before the work, add `--autostash`.
+   - Check that the tree after the squash is the same as before the squash, for example with `git diff <hash before the squash> HEAD`, and update the hashes in the `Commits` section.
+5. Do not fix a failure in the files that the work did not change. Record it in the `Formatting and lint problems` section of the findings file: the files, the check that fails, and the command that fixes it, if there is one.
+6. If a check still fails in the files that the work changed and you cannot fix it, record it in the same section with the reason and the error text. Examples: the tool fails, or the lint rule needs a change of the design.
+
+In PROOF, report these problems so that the user can handle them (see [Record and report](#5-record-and-report)).
+
 ### New issues found during the work
 
 When you find a problem that is not part of the goal, do not fix it in this work. Examples: a bug in other code, a missing test for code that the work does not change, an outdated document, or code that you want to clean up. A fix for it makes the diff larger and mixes changes with different goals.
@@ -140,15 +179,17 @@ When you find a problem that is not part of the goal, do not fix it in this work
 
 A problem is part of the work, not a separate issue, when the goal cannot be done or proved without a fix for it. Examples: a bug that makes the new tests fail, or a test failure that the change causes. Fix it, and record it as a fact found during the work. If the fix changes a selection of the user or its cost in a large way, stop as [When to stop during WORK](#when-to-stop-during-work) says.
 
+A formatting problem or a lint failure is not a separate issue. Fix it after the commit, as [Fix the formatting and lint problems](#7-fix-the-formatting-and-lint-problems) says.
+
 ### When to stop during WORK
 
 Stop and ask the user only when:
 
 - you need a fact that only the user has, for example a credential, an access or the expected behavior in a case that nobody specified
 - a new fact makes a selection of the user impossible, or changes what the selection costs or changes in a large way. Then go back to INNOVATE for that decision point only, show the new fact and the options, and ask.
-- the next action is difficult to undo or affects things outside the work, for example deleting files, pushing, publishing, changing shared configuration or sending something to an external service. Follow the rules of the user and the project for these actions.
+- the next action is difficult to undo or affects things outside the work, for example deleting files, pushing, publishing, changing shared configuration or sending something to an external service. Follow the rules of the user and the project for these actions. The commits and the squash in steps 6 and 7 do not need a stop.
 
-When all the work is done, the tests are sufficient (step 5) and all tests pass, go to PROOF.
+When all the work is done, the tests are sufficient (step 5), all tests pass, the work is committed (step 6) and the formatting and lint problems are handled (step 7), go to PROOF.
 
 ## MODE 4: PROOF
 
@@ -178,6 +219,7 @@ If a part cannot be tested with an automated test in a reasonable way, for examp
 
 1. Run the full test suite that is related to the change, not only the new tests. Run the build or the compiler, and the linters and formatters that the project uses.
 2. Compare with the baseline from WORK step 2. The tests that passed before must still pass, unless the change was meant to change that behavior. Then show which tests changed and why.
+3. The format check and the linters must pass for the files that the work changes. Failures in other files go to `Formatting and lint problems` (see [Fix the formatting and lint problems](#7-fix-the-formatting-and-lint-problems)). Check with `git status` that the work has no uncommitted changes.
 
 ### 3. Prove the parts that tests do not cover
 
@@ -198,10 +240,12 @@ Then do these 3 things:
 3. Give the result report to the user:
    - the outcome first: done, or not done and why
    - what you changed, with file paths
+   - the branch, and the hash and the message of each commit
    - the evidence in short: the commands that you ran and their results, for example `sbt test: 42 passed, 0 failed`
    - what you did not do or did not check, and why
    - the absolute paths of the report file and the findings file
    - the separate issues from the findings file, in their own section after the result. For each one: the problem, where it is and why it matters.
+   - the formatting and lint problems from the findings file, in their own section after the separate issues. For each one: the files, the check that fails, and the command that fixes it, if there is one. Do not ask to create issues for them.
 
 When there are separate issues, ask the user which of them to create as issues, with a choice prompt if the agent has one (multi-select, one option for each separate issue, and "Create none"). Show the issue tracker. Create only the issues that the user selects, as [Create the issue](#0-create-the-issue) says. Then add the new issue IDs and links to the `Separate issues` sections of the findings file and the report file. Creating these issues is not later work: it does not start the modes.
 
@@ -256,6 +300,10 @@ The goal, and the selections of the user with the reason for each.
 
 Each changed file, with what changed and why. Include the tests that were added or changed.
 
+## Commits
+
+The branch, and the hash and the message of each commit, after the squash. "None" and the reason when the work was not committed.
+
 ## Test coverage of the changes
 
 For each change in the production code, the tests that cover it. The tests that PROOF step 1 added, and the parts that have no automated test, with the reason and the proof that was used instead.
@@ -275,6 +323,10 @@ The facts that changed how the work was done, and how they were handled.
 ## Separate issues
 
 The problems found during the work that are not part of the goal and that the work did not fix. For each one: the problem, where it is, why it matters, and the issue ID and link when an issue was created. "None" when there are none.
+
+## Formatting and lint problems
+
+The formatting problems and lint failures that the work did not fix, for the user to handle. For each one: the files, the check that fails, and the command that fixes it, if there is one. "None" when there are none.
 
 ## Not done or not checked
 
@@ -313,7 +365,7 @@ For each decision point: the options, the one that the user selected and why.
 
 ## Baseline
 
-The tests that show the current behavior, the tests added for it, and their results before the change.
+The commit where the work starts and the files that have uncommitted changes before the work. The tests that show the current behavior, the tests added for it, and their results before the change. The format check and lint results before the change.
 
 ## Facts found during the work
 
@@ -323,6 +375,14 @@ New facts, things that were different from what was expected, and how they were 
 
 The problems found during the work that are not part of the goal. The work does not fix them (see [New issues found during the work](#new-issues-found-during-the-work)). For each one: the problem, where it is with `file_path:line_number`, how it was found, why it matters, and the issue ID and link when an issue was created.
 
+## Commits
+
+The branch, and the hash and the message of each commit (see [Commit the work](#6-commit-the-work)).
+
+## Formatting and lint problems
+
+The formatting problems and lint failures in files that the work does not change, and the ones that the work could not fix (see [Fix the formatting and lint problems](#7-fix-the-formatting-and-lint-problems)). For each one: the files, the check that fails, and the command that fixes it, if there is one.
+
 ## Evidence
 
 The commands that were run and their results, and other proof for each part of the goal.
@@ -331,6 +391,26 @@ The commands that were run and their results, and other proof for each part of t
 Keep the file correct while you work. It is the record of what was found and selected, so that the work can continue in a later session.
 
 If the session continues the work of an earlier session, read its findings file first and continue from there.
+
+## FORMAT AND LINT REQUIREMENTS
+
+The format and lint requirements of a project are the commands that check and fix the format and the lint, or the fact that the project needs none. They depend on the tech stack and on the project. Find them once for each project, not each time that the work is done.
+
+1. In RESEARCH, look for the requirements of the current project in the persistent memory of the agent, if it has one. If they are there, make sure that the tools still exist in the project, for example that the plugin is still in the build file. Then use them and do not ask.
+2. Else find them in the project: the CI workflows (for example `.github/workflows/`), the build files, the configuration files of the tools and the documents for contributors. When CI runs format or lint checks, use the same checks. Examples for some tech stacks:
+   - Scala with sbt: `.scalafmt.conf` with the `sbt-scalafmt` plugin, checked with `sbt scalafmtCheckAll` and fixed with `sbt scalafmtAll`. `.scalafix.conf` with the `sbt-scalafix` plugin, checked with `sbt "scalafixAll --check"` and fixed with `sbt scalafixAll`.
+   - JavaScript or TypeScript: ESLint, checked with `npx eslint .` and fixed with `npx eslint --fix .`. Prettier, checked with `npx prettier --check .` and fixed with `npx prettier --write .`.
+   - Python with Ruff: checked with `ruff check` and `ruff format --check`, and fixed with `ruff check --fix` and `ruff format`.
+   - Rust: checked with `cargo fmt --check` and `cargo clippy`, and fixed with `cargo fmt`.
+   A project can have more than one tech stack, for example shell scripts and Python scripts. Then the requirements can have different commands for each part, for example for each folder or each file type, and some parts can have none. Run the commands of a part only for the files of that part.
+3. Ask "Which format and lint checks must the work pass?" in the prompt at the end of INNOVATE, so that the user is not stopped one more time. Show these options:
+   1. the check commands and the fix commands that you found. Mark it "(Recommended)".
+   2. "None": the project needs no format or lint checks. Mark it "(Recommended)" when you found no tools.
+   3. "Other": the user types the commands.
+4. Save the answer in the persistent memory of the agent for the current project, if the agent has one, for example the auto memory of Claude Code. Save the check commands, the fix commands and the order in which to run them, or "None". Do not write it into a file of the project unless the user asks.
+5. Record the requirements in the `Findings` section of the findings file.
+
+If the user says that the requirements changed, or a command of the requirements no longer works, find them again, ask, and update the memory.
 
 ## OUTPUT FOLDER
 
