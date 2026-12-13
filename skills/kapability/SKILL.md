@@ -17,7 +17,40 @@ The only stops for the user are:
 - the cases in [When to stop during WORK](#when-to-stop-during-work)
 - the question at the end of PROOF about which separate issues to create, when the work found some
 
+Each question at these stops must explain itself (see [HOW TO ASK](#how-to-ask)).
+
 After `/kapability` is used in a session, this protocol applies to all later work in the same session (see [Later work in the same session](#later-work-in-the-same-session)).
+
+## HOW TO ASK
+
+The user must be able to answer each question without reading the code, the research or the findings file. A choice prompt often hides the text before it, and the user can see only the prompt. So put the explanation in the question and in the options, not only in the text before the prompt.
+
+Each question gives:
+
+1. What it is about: the behavior, the part of the code or the file, with the names that the code uses, in backticks. Do not use a label that you made up in RESEARCH or INNOVATE, for example "approach A" or "the fallback path", unless the question defines it.
+2. Why you ask: the facts that you found, with `file_path:line_number` when it helps, and what is still unknown or open.
+3. What the answer changes: what you do differently for each answer.
+
+Each option of a choice prompt gives:
+
+- what happens when the user selects it: what you change, create or write, and where
+- its main con or risk, in a few words, when it has one
+- for the recommended option, why you recommend it, in one sentence
+
+A question can be too long for the choice prompt. Then write the full explanation in the text before the prompt, with a number for each question, for example "Decision 1: how `loadConfig` finds the file". In the prompt, use the same number and name, and keep a short version of the facts that the answer depends on.
+
+Before you send the questions, read each one as a user who did not see your research. If that user can ask "what is this about?", "why does it matter?" or "what happens if I select this?", add the answer to the question or the option.
+
+Example of a question that does not explain itself:
+
+- Question: "Which approach?"
+- Options: "Wrapper (Recommended)", "Refactor"
+
+The same question with the explanation:
+
+- Question: "`loadConfig` (`src/Config.scala:42`) reads only `APP_CONF`. When `APP_CONF` is not set, it ignores `~/.app.conf`, and the app starts with the defaults. How should `loadConfig` find the file?"
+- Option "Fall back to `~/.app.conf` (Recommended)": "Change only `loadConfig`. When `APP_CONF` is not set, it reads `~/.app.conf`. The callers do not change. Recommended because it fixes the bug with the smallest change."
+- Option "Add a `--config` option": "Add a command-line option that the user must give. The 4 callers of `loadConfig` change. Users who start the app without the option still get the defaults."
 
 ## MODE 1: RESEARCH
 
@@ -45,7 +78,7 @@ Do not ask:
 - for facts that you can find in the code, the build, the history or with a command
 - for a confirmation that you may start
 
-If you have questions, ask them and wait for the answers. If an answer shows new facts that need more research, do the research, then continue. When no fact is missing, go to INNOVATE in the same response. Do not wait for a signal.
+For each question, say why you need the fact and what you will do with it, as [HOW TO ASK](#how-to-ask) says. If you have questions, ask them and wait for the answers. If an answer shows new facts that need more research, do the research, then continue. When no fact is missing, go to INNOVATE in the same response. Do not wait for a signal.
 
 ## MODE 2: INNOVATE
 
@@ -64,12 +97,12 @@ Do not show code or a step-by-step plan in this mode.
 
 When a decision point has only one viable solution, say so and say why the other solutions do not work. Do not ask about it.
 
-Then ask the user to select. Use a choice prompt if the agent has one, one question for each decision point, with the solution you lean towards first and marked "(Recommended)". When all decision points have only one viable solution, show the approach and ask the user to confirm it.
+Then ask the user to select. Use a choice prompt if the agent has one, one question for each decision point, with the solution you lean towards first and marked "(Recommended)". When all decision points have only one viable solution, show the approach and ask the user to confirm it. Each question names the decision point, says what problem it solves, and gives the facts that the selection depends on. Each option says what the solution changes and its main con. See [HOW TO ASK](#how-to-ask).
 
-In the same prompt, ask:
+In the same prompt, ask the questions below. Each one also follows [HOW TO ASK](#how-to-ask): say in the question why you ask and what the answer changes, and say in each option what you do when the user selects it.
 
-- "Is there an issue ID for this work?". Do not ask when the user already gave the issue ID. The issue ID goes into the file names (see [Findings file](#findings-file)). Show these options in this order:
-  1. each issue that you found in RESEARCH and that can match the goal, with its ID and title, for example "Use #123: Improve the UX". Mark the best match with "(Recommended)". If the choice prompt limits the number of options, show only the best matches. Use a found issue only when the user selects it.
+- "Is there an issue ID for this work?". Do not ask when the user already gave the issue ID. The issue ID goes into the file names (see [Findings file](#findings-file)), the branch name and the commit messages when the project puts it there. Say this in the question. Show these options in this order:
+  1. each issue that you found in RESEARCH and that can match the goal, with its ID and title, for example "Use #123: Improve the UX". In the option, say in one sentence why the issue can match the goal, for example "It asks for the same change to `loadConfig`". Mark the best match with "(Recommended)". If the choice prompt limits the number of options, show only the best matches. Use a found issue only when the user selects it.
   2. "Create an issue": you create an issue for this work at the start of WORK (see [Create the issue](#0-create-the-issue)). Show this option only when the user did not give an issue ID and you found none, or the issues that you found do not match the goal. Show the issue tracker in the option, for example "Create an issue in GitHub `<owner>/<repo>`". If no issue tracker is available, for example `gh` is not installed or the project has no remote, do not show this option and say why.
   3. "No issue ID".
   4. "Other": the user types the ID or the link.
@@ -186,7 +219,7 @@ A formatting problem or a lint failure is not a separate issue. Fix it after the
 Stop and ask the user only when:
 
 - you need a fact that only the user has, for example a credential, an access or the expected behavior in a case that nobody specified
-- a new fact makes a selection of the user impossible, or changes what the selection costs or changes in a large way. Then go back to INNOVATE for that decision point only, show the new fact and the options, and ask.
+- a new fact makes a selection of the user impossible, or changes what the selection costs or changes in a large way. Then go back to INNOVATE for that decision point only, show the new fact and the options, and ask. In the question, remind the user of the selection that they made, say what the new fact is and where you found it, and say what each option changes now (see [HOW TO ASK](#how-to-ask)).
 - the next action is difficult to undo or affects things outside the work, for example deleting files, pushing, publishing, changing shared configuration or sending something to an external service. Follow the rules of the user and the project for these actions. The commits and the squash in steps 6 and 7 do not need a stop.
 
 When all the work is done, the tests are sufficient (step 5), all tests pass, the work is committed (step 6) and the formatting and lint problems are handled (step 7), go to PROOF.
@@ -247,7 +280,7 @@ Then do these 3 things:
    - the separate issues from the findings file, in their own section after the result. For each one: the problem, where it is and why it matters.
    - the formatting and lint problems from the findings file, in their own section after the separate issues. For each one: the files, the check that fails, and the command that fixes it, if there is one. Do not ask to create issues for them.
 
-When there are separate issues, ask the user which of them to create as issues, with a choice prompt if the agent has one (multi-select, one option for each separate issue, and "Create none"). Show the issue tracker. Create only the issues that the user selects, as [Create the issue](#0-create-the-issue) says. Then add the new issue IDs and links to the `Separate issues` sections of the findings file and the report file. Creating these issues is not later work: it does not start the modes.
+When there are separate issues, ask the user which of them to create as issues, with a choice prompt if the agent has one (multi-select, one option for each separate issue, and "Create none"). Show the issue tracker. In each option, say what the problem is, where it is and what can happen because of it, so that the user can decide without the report file (see [HOW TO ASK](#how-to-ask)). Create only the issues that the user selects, as [Create the issue](#0-create-the-issue) says. Then add the new issue IDs and links to the `Separate issues` sections of the findings file and the report file. Creating these issues is not later work: it does not start the modes.
 
 Do not say that something works when you did not run or see it.
 
@@ -403,8 +436,8 @@ The format and lint requirements of a project are the commands that check and fi
    - Python with Ruff: checked with `ruff check` and `ruff format --check`, and fixed with `ruff check --fix` and `ruff format`.
    - Rust: checked with `cargo fmt --check` and `cargo clippy`, and fixed with `cargo fmt`.
    A project can have more than one tech stack, for example shell scripts and Python scripts. Then the requirements can have different commands for each part, for example for each folder or each file type, and some parts can have none. Run the commands of a part only for the files of that part.
-3. Ask "Which format and lint checks must the work pass?" in the prompt at the end of INNOVATE, so that the user is not stopped one more time. Show these options:
-   1. the check commands and the fix commands that you found. Mark it "(Recommended)".
+3. Ask "Which format and lint checks must the work pass?" in the prompt at the end of INNOVATE, so that the user is not stopped one more time. In the question, say where you found the checks (for example the CI workflow file) or that you found none, that the work runs the checks after the commit and fixes the failures in the changed files, and that the answer is saved in the memory of the agent so that the next work does not ask again. Show these options:
+   1. the check commands and the fix commands that you found, and the files or the part of the project that each one checks. Mark it "(Recommended)".
    2. "None": the project needs no format or lint checks. Mark it "(Recommended)" when you found no tools.
    3. "Other": the user types the commands.
 4. Save the answer in the persistent memory of the agent for the current project, if the agent has one, for example the auto memory of Claude Code. Save the check commands, the fix commands and the order in which to run them, or "None". Do not write it into a file of the project unless the user asks.
@@ -423,7 +456,7 @@ Choose `<output>` once per session, before the first file is written:
    - `central` is the central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project key>`. The key is `<host>/<owner>/<repo>` from the Git remote, or `local/<project folder name>-<hash of the absolute project path>` when there is no remote or no Git repository. `project` is `.ai` in the project root.
    - `ask=no` means that `.ai` is a symbolic link to the central folder. Use `use` and do not ask.
    - If `central_error` is set, show it to the user. The central folder is not an option then.
-3. Else ask "Where should the kapability findings and report files be stored?", with a choice prompt if the agent has one. Show the options in the `order` from the script: `central`, `project` and `other` ("Other": a folder that the user types). Each option shows its absolute path, and says whether the folder exists already (`central_exists`, `project_exists`). Mark the option named by `recommended` with "(Recommended)". When `recommended=none`, mark none. For "Other", expand a leading `~`, a relative path is relative to the current folder, and say the resulting absolute path.
+3. Else ask "Where should the kapability findings and report files be stored?", with a choice prompt if the agent has one. Show the options in the `order` from the script: `central`, `project` and `other` ("Other": a folder that the user types). In the question, say that the findings file records the goal, the facts and the selections, that the report file records the evidence that the work is done, and that the choice applies to the whole session. Each option shows its absolute path, and says whether the folder exists already (`central_exists`, `project_exists`). The `central` option says that the files are outside the project and cannot be committed by accident. The `project` option says that the files are in `.ai` in the project root. Mark the option named by `recommended` with "(Recommended)". When `recommended=none`, mark none. For "Other", expand a leading `~`, a relative path is relative to the current folder, and say the resulting absolute path.
 4. If the user chooses `project`, tell the user how to move it to the central folder later: run `/centralize-ai-output` if that skill is installed, or run `sh <skill>/scripts/migrate-ai-output.sh findings done` from the project root (a dry run) and then the same command with `--apply`. Do not run them yourself, and do not offer the migration again.
 5. When `central` is chosen, run `sh <skill>/scripts/ai-output-dir.sh` once before the first write. It creates the folder and its `.project-info`. If a sandbox blocks a write, tell the user to allow writes to that folder (`sh <skill>/scripts/ai-output-dir.sh --root` prints the central root).
 
