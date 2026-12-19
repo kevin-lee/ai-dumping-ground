@@ -21,11 +21,15 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 unset GIT_SSH_COMMAND GIT_PRE_START_FETCH_TIMEOUT
+# GIT_PRE_START_GH is set to a fake gh below, so the results do not depend on whether gh is installed.
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/test-kapability-git-pre-start.XXXXXX") || exit 1
 WORK=$(cd -P "$WORK" && pwd)
 PASSES=0
 FAILS=0
+printf '#!/bin/sh\nexit 1\n' > "$WORK/fake-gh"
+chmod +x "$WORK/fake-gh"
+export GIT_PRE_START_GH="$WORK/fake-gh"
 
 check() { # name, status
   if [ "$2" -eq 0 ]; then
@@ -94,7 +98,7 @@ check "not a Git repository: exit 0" "$STATUS"
 # 2. Main, clean, up to date.
 new_setup up
 run "$W" check
-expect "main up to date" "git=yes" "branch=main" "main=main" "remote=origin" "on_main=yes" "worktree=no" \
+expect "main up to date" "github=no" "git=yes" "branch=main" "main=main" "remote=origin" "on_main=yes" "worktree=no" \
   "changed=0" "fetched=yes" "behind=0" "ahead=0" "next=up_to_date"
 
 # 3. Main, clean, behind: check fetches and says fast_forward, update fast-forwards.
@@ -305,6 +309,40 @@ for url in "git@github.com:owner/repo.git" "ssh://git@github.com/owner/repo" "gi
   expect "GitHub SSH remote $url: fetched over HTTPS" "fetch_url=https://github.com/owner/repo.git" "fetched=yes" \
     "behind=1" "next=fast_forward"
 done
+
+# 19b. Not a GitHub remote: no gh line, also without gh.
+new_setup nogh
+OUT=$(cd "$W" && GIT_PRE_START_GH=no-such-gh-command "$SH_UNDER_TEST" "$SCRIPT" check 2>&1)
+has "github=no" && ! printf '%s\n' "$OUT" | grep -q '^gh='
+st=$?
+show_on_fail $st
+check "not a GitHub remote: github=no and no gh line" $st
+
+# 19c. GitHub SSH remote without gh, and the HTTPS fetch fails (a private repository): the script fetches again with
+# the remote as it is, over ssh. A fake ssh serves the local bare remote.
+new_setup sshretry
+push_other b.txt b
+git -C "$W" remote set-url origin "git@github.com:owner/repo.git"
+git -C "$W" config "url.file://$WORK/missing.git.insteadOf" "https://github.com/owner/repo.git"
+cat > "$WORK/serve-ssh" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$WORK/serve-ssh.args"
+exec git upload-pack "$REMOTE"
+EOF
+chmod +x "$WORK/serve-ssh"
+OUT=$(cd "$W" && GIT_SSH_COMMAND="$WORK/serve-ssh" GIT_PRE_START_GH=no-such-gh-command "$SH_UNDER_TEST" "$SCRIPT" check 2>&1)
+expect "GitHub remote without gh: gh=no, fetched again over ssh" "github=yes" "gh=no" \
+  "fetch_url=git@github.com:owner/repo.git" "fetched=yes" "behind=1" "next=fast_forward"
+grep -q -- "BatchMode=yes" "$WORK/serve-ssh.args"
+check "GitHub remote without gh: the ssh fetch uses BatchMode=yes" $?
+
+# 19d. The same with gh: no ssh fetch, so an SSH key is never used.
+rm -f "$WORK/serve-ssh.args"
+OUT=$(cd "$W" && GIT_SSH_COMMAND="$WORK/serve-ssh" "$SH_UNDER_TEST" "$SCRIPT" check 2>&1)
+expect "GitHub remote with gh: HTTPS fails, no ssh fetch" "github=yes" "gh=yes" \
+  "fetch_url=https://github.com/owner/repo.git" "fetched=no"
+[ ! -e "$WORK/serve-ssh.args" ]
+check "GitHub remote with gh: ssh is not called" $?
 
 # 20. Fetch time limit: a fake ssh that hangs. The check ends with fetched=no.
 new_setup timeout

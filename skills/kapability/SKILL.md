@@ -61,7 +61,8 @@ Before you do anything else in a session, make sure that the work starts from a 
 
 1. Run `sh <skill>/scripts/git-pre-start.sh check` from the project folder.
 2. If `fetched=no`, tell the user the `fetch_error` in one sentence. The counts then use the last fetched refs, so they can be old. Continue.
-3. Do what `next` says:
+3. If `gh=no`, the remote is on GitHub and the GitHub CLI (`gh`) is not installed. Tell the user once in the session, in one sentence, and suggest that they install it from https://cli.github.com (for example `brew install gh` on macOS) and log in with `gh auth login`. Do not install it yourself, and do not stop. For the rest of the session, use `git` commands instead of `gh` (see [Without gh](#without-gh)).
+4. Do what `next` says:
    - `none`, `no_remote`: the folder is not in a Git repository, or the script found no remote or no main branch. Say so in one sentence and start RESEARCH.
    - `detached`: HEAD is not on a branch. Tell the user that you do not update it, and start RESEARCH.
    - `up_to_date`: start RESEARCH.
@@ -69,7 +70,7 @@ Before you do anything else in a session, make sure that the work starts from a 
    - `ask_changes`: ask about the uncommitted changes (see below). When the selection is done, run `check` again and do what the new `next` says.
    - `ask_pushed`: the branch has commits on the remote and is behind `<remote>/<main>`. A rebase needs a force push, so ask. Options: "Merge `<remote>/<main>` into `<branch>` (Recommended)": you run `update merge`, which adds 1 merge commit. "Leave it behind": the work starts `behind` commits behind the main branch.
    - `ask_diverged`: the main branch has `ahead` commits that the remote does not have, and is `behind` commits behind it. Ask. Options: "Rebase the local commits on `<remote>/<main>` (Recommended)": you run `git rebase <remote>/<main>`. Recommended because the commits are not on the remote main branch, so no force push is needed. "Leave it as it is".
-4. If `update` prints `result=conflict`, the script aborted the rebase or the merge, so nothing changed. Show the `conflict_file` lines and ask. Options: "Leave it behind (Recommended)": the work starts from the current commit. "Resolve the conflicts": you run the rebase or the merge again and resolve each conflict, and you show each resolution to the user. If `update` prints `result=refused` or `result=failed`, tell the user the `reason` and continue.
+5. If `update` prints `result=conflict`, the script aborted the rebase or the merge, so nothing changed. Show the `conflict_file` lines and ask. Options: "Leave it behind (Recommended)": the work starts from the current commit. "Resolve the conflicts": you run the rebase or the merge again and resolve each conflict, and you show each resolution to the user. If `update` prints `result=refused` or `result=failed`, tell the user the `reason` and continue.
 
 Ask about uncommitted changes when `next=ask_changes`. Untracked files do not count. In the question, show the `changed_file` lines, say that the work can mix with these changes, and say that the branch is updated only when the tracked files are clean. Show these options:
 
@@ -80,6 +81,16 @@ Ask about uncommitted changes when `next=ask_changes`. Untracked files do not co
 - On another branch: the same options, but option 1 is "Commit them on `<branch>` (Recommended)": you commit the changed tracked files on the current branch. Recommended because the changes are kept in a commit on the branch where they were made.
 
 The user can also type another way, for example to discard the changes. Do it only when the user says it in words, because a discard cannot be undone.
+
+### Without gh
+
+When `gh` is not installed, the script fetches over HTTPS without credentials. When that fails, for example for a private repository, it fetches with `git` over SSH. Do the other GitHub steps with `git`:
+
+- RESEARCH: look for the issue ID only in the branch name and in the recent commit messages (`git log`). Say that you could not search the open issues because `gh` is not installed.
+- INNOVATE: do not show "Create an issue". Say in the issue ID question that `gh` is not installed.
+- To check a remote branch, for example after a push, use `git ls-remote <remote> <branch>`, not `gh api`.
+
+Rules of the user or the project for `git` and `gh` still apply.
 
 Write the result of the check in the `Baseline` section of the findings file: the branch, the `next` value, what you did (for example the rebase, the commit hash or the stash hash), and the fetch error, if there was one. When you stashed changes, report the stash hash in PROOF, so that the user can restore it.
 
@@ -94,7 +105,7 @@ Purpose: understand the goal and the current state of the code.
 - Run read-only commands that help you understand, for example the build or the tests.
 - Do not change files in this mode. Only the pre-start check can change the branch, as the user selects.
 - Write what you found as facts, with `file_path:line_number` references.
-- If the user did not give an issue ID, look for one. Look in the branch name, the recent commit messages and the open issues of the project's issue tracker that match the goal, for example with `gh issue list --search "<words of the goal>"`. Do not create an issue in this mode. Use what you find in the issue ID question at the end of INNOVATE.
+- If the user did not give an issue ID, look for one. Look in the branch name, the recent commit messages and the open issues of the project's issue tracker that match the goal, for example with `gh issue list --search "<words of the goal>"`. When `gh` is not installed, see [Without gh](#without-gh). Do not create an issue in this mode. Use what you find in the issue ID question at the end of INNOVATE.
 - Find the format and lint requirements of the project (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)).
 
 Then ask for the facts that are missing. Ask only for facts that only the user has and that you cannot find yourself. For example:
