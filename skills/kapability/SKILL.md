@@ -216,7 +216,12 @@ When the work is done (step 5), commit it. Do not push. Do not ask for a permiss
 
 1. If the current branch is the default branch of the project, for example `main`, create a new branch first. Follow the rules of the user and the project for branch names. If there are none, use the issue ID and the short summary of the findings file, for example `issue-123-improve-ux`. Else commit on the current branch.
 2. Commit only the files that the work changed. Do not commit the changes that were in the working tree before the work (see the `Baseline` section of the findings file). Do not commit files that can contain secrets, for example `.env` or credential files.
-3. Write the commit message with the rules of the user and the project. If there are none, follow the format of the recent commit messages. Put the issue ID in the message when the project does that.
+3. Write the commit message with the rules of the user and the project. If there are none, follow the format of the recent commit messages. Put the issue ID in the message when the project does that. In all cases, do not start the message with `#`. Git removes the lines that start with `#` when it opens the message in an editor, for example in `git commit --amend` or in a rebase that edits the message, so a first line such as `#123: Add X` can be lost. Put a word before the issue ID:
+   - `Close #123: <message>` when the commit finishes the work of the issue, for example a task or a feature.
+   - `Fix #123: <message>` when the commit fixes the bug of the issue.
+   - `Issue #123: <message>` when the commit is only a part of the work of the issue, or the issue must stay open.
+
+   On GitHub, `Close #123` and `Fix #123` close the issue when the commit reaches the default branch, and `Issue #123` does not. When the recent commit messages start with `#123:`, use this format, not theirs.
 4. When the work has groups of changes with different purposes, you can make one commit for each group. For example, one commit for a refactoring that the change needs and one commit for the new behavior. Make each commit build and pass its tests when you can.
 5. Record the branch, and the hash and the message of each commit, in the `Commits` section of the findings file.
 
