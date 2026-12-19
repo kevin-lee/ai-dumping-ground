@@ -1,6 +1,6 @@
 ---
 name: kapability
-description: A work protocol for code changes that goes from research to options to finished, proven work. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapability.
+description: A work protocol for code changes that goes from research to options to finished, proven work. Before it starts, a script checks that the Git branch is clean and up to date with the main branch of the remote, and the agent asks what to do with uncommitted changes. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapability.
 disable-model-invocation: true
 ---
 
@@ -12,6 +12,7 @@ Start every response with the current mode in brackets, for example `[MODE: RESE
 
 The only stops for the user are:
 
+- the questions of the [PRE-START CHECK](#pre-start-check), when tracked files have uncommitted changes or the branch cannot be updated without a decision
 - the questions at the end of RESEARCH, when facts are missing
 - the selections at the end of INNOVATE
 - the cases in [When to stop during WORK](#when-to-stop-during-work)
@@ -52,15 +53,46 @@ The same question with the explanation:
 - Option "Fall back to `~/.app.conf` (Recommended)": "Change only `loadConfig`. When `APP_CONF` is not set, it reads `~/.app.conf`. The callers do not change. Recommended because it fixes the bug with the smallest change."
 - Option "Add a `--config` option": "Add a command-line option that the user must give. The 4 callers of `loadConfig` change. Users who start the app without the option still get the defaults."
 
+## PRE-START CHECK
+
+Before you do anything else in a session, make sure that the work starts from a clean branch that is up to date with the main branch of the remote. Do it once for each session, at the first start. Later work in the same session does not do it again. The response starts with `[MODE: RESEARCH]`.
+
+`<skill>` is this skill's directory. Do not run the Git commands of the check yourself. `sh <skill>/scripts/git-pre-start.sh check` does them in one call and prints `key=value` lines. It fetches only the main branch of the remote, and it changes no file and no branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. The fetch stops after 30 seconds (`GIT_PRE_START_FETCH_TIMEOUT`).
+
+1. Run `sh <skill>/scripts/git-pre-start.sh check` from the project folder.
+2. If `fetched=no`, tell the user the `fetch_error` in one sentence. The counts then use the last fetched refs, so they can be old. Continue.
+3. Do what `next` says:
+   - `none`, `no_remote`: the folder is not in a Git repository, or the script found no remote or no main branch. Say so in one sentence and start RESEARCH.
+   - `detached`: HEAD is not on a branch. Tell the user that you do not update it, and start RESEARCH.
+   - `up_to_date`: start RESEARCH.
+   - `fast_forward`, `rebase`: run `sh <skill>/scripts/git-pre-start.sh update`. Tell the user the `result` in one sentence, for example "I rebased `feature` on `origin/main` (3 commits behind)". Then start RESEARCH.
+   - `ask_changes`: ask about the uncommitted changes (see below). When the selection is done, run `check` again and do what the new `next` says.
+   - `ask_pushed`: the branch has commits on the remote and is behind `<remote>/<main>`. A rebase needs a force push, so ask. Options: "Merge `<remote>/<main>` into `<branch>` (Recommended)": you run `update merge`, which adds 1 merge commit. "Leave it behind": the work starts `behind` commits behind the main branch.
+   - `ask_diverged`: the main branch has `ahead` commits that the remote does not have, and is `behind` commits behind it. Ask. Options: "Rebase the local commits on `<remote>/<main>` (Recommended)": you run `git rebase <remote>/<main>`. Recommended because the commits are not on the remote main branch, so no force push is needed. "Leave it as it is".
+4. If `update` prints `result=conflict`, the script aborted the rebase or the merge, so nothing changed. Show the `conflict_file` lines and ask. Options: "Leave it behind (Recommended)": the work starts from the current commit. "Resolve the conflicts": you run the rebase or the merge again and resolve each conflict, and you show each resolution to the user. If `update` prints `result=refused` or `result=failed`, tell the user the `reason` and continue.
+
+Ask about uncommitted changes when `next=ask_changes`. Untracked files do not count. In the question, show the `changed_file` lines, say that the work can mix with these changes, and say that the branch is updated only when the tracked files are clean. Show these options:
+
+- On the main branch (`on_main=yes`):
+  1. "Move them to a new branch and commit (Recommended)": you create a branch with `git switch -c <branch>` (named as [Commit the work](#6-commit-the-work) says) and commit the changed tracked files. The main branch does not change. The work then continues on this branch, after this commit. Recommended because the changes are kept in a commit and the main branch stays clean.
+  2. "Stash them": you run `git stash push -m "kapability pre-start <branch> <yyyy-MM-dd HH:mm>"` and record the hash of the stash commit (`git rev-parse stash@{0}`). Con: the stash list is shared by all worktrees of the repository. Restore with `git stash apply <hash>`, not with `git stash pop`.
+  3. "Keep them as they are": you do not update the branch, and you tell the user how many commits it is `behind`. WORK does not commit these changes (see the `Baseline` section).
+- On another branch: the same options, but option 1 is "Commit them on `<branch>` (Recommended)": you commit the changed tracked files on the current branch. Recommended because the changes are kept in a commit on the branch where they were made.
+
+The user can also type another way, for example to discard the changes. Do it only when the user says it in words, because a discard cannot be undone.
+
+Write the result of the check in the `Baseline` section of the findings file: the branch, the `next` value, what you did (for example the rebase, the commit hash or the stash hash), and the fetch error, if there was one. When you stashed changes, report the stash hash in PROOF, so that the user can restore it.
+
 ## MODE 1: RESEARCH
 
 `[MODE: RESEARCH]`
 
 Purpose: understand the goal and the current state of the code.
 
+- Do the [PRE-START CHECK](#pre-start-check) first, if this session did not do it yet.
 - Read the code, the tests, the build files, the documents, the Git history and the issue, if there is one.
 - Run read-only commands that help you understand, for example the build or the tests.
-- Do not change files in this mode.
+- Do not change files in this mode. Only the pre-start check can change the branch, as the user selects.
 - Write what you found as facts, with `file_path:line_number` references.
 - If the user did not give an issue ID, look for one. Look in the branch name, the recent commit messages and the open issues of the project's issue tracker that match the goal, for example with `gh issue list --search "<words of the goal>"`. Do not create an issue in this mode. Use what you find in the issue ID question at the end of INNOVATE.
 - Find the format and lint requirements of the project (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)).
@@ -276,6 +308,7 @@ Then do these 3 things:
    - the branch, and the hash and the message of each commit
    - the evidence in short: the commands that you ran and their results, for example `sbt test: 42 passed, 0 failed`
    - what you did not do or did not check, and why
+   - the hash of the stash from the pre-start check, if you stashed changes, and the command that restores it (`git stash apply <hash>`)
    - the absolute paths of the report file and the findings file
    - the separate issues from the findings file, in their own section after the result. For each one: the problem, where it is and why it matters.
    - the formatting and lint problems from the findings file, in their own section after the separate issues. For each one: the files, the check that fails, and the command that fixes it, if there is one. Do not ask to create issues for them.
@@ -398,7 +431,7 @@ For each decision point: the options, the one that the user selected and why.
 
 ## Baseline
 
-The commit where the work starts and the files that have uncommitted changes before the work. The tests that show the current behavior, the tests added for it, and their results before the change. The format check and lint results before the change.
+The result of the pre-start check (see [PRE-START CHECK](#pre-start-check)). The commit where the work starts and the files that have uncommitted changes before the work. The tests that show the current behavior, the tests added for it, and their results before the change. The format check and lint results before the change.
 
 ## Facts found during the work
 

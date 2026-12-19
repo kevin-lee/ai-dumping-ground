@@ -27,7 +27,11 @@ aiskills install kevin-lee/ai-dumping-ground
 > [!WARNING]
 > `kapability` is experimental. Its steps and the format of its files can change.
 
-`kapability` is a work protocol for code changes. Run `/kapability` to start it. It has 4 modes, and the agent changes the mode without a signal from you:
+`kapability` is a work protocol for code changes. Run `/kapability` to start it.
+
+Before it starts, `kapability` runs `skills/kapability/scripts/git-pre-start.sh check`. In one call, this script finds whether the folder is in a Git repository, which tracked files have uncommitted changes, and how the current branch compares with the main branch of the remote. It fetches only the main branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. When tracked files have uncommitted changes, the agent asks you what to do with them: commit them (on the main branch, on a new branch), stash them, or keep them. Then `git-pre-start.sh update` brings the branch up to date: a fast-forward, or a rebase on the main branch when the branch is not on the remote. When the branch is on the remote, or when the main branch has its own commits, the agent asks you first. On a conflict, the script aborts the rebase or the merge, and the agent asks you.
+
+It has 4 modes, and the agent changes the mode without a signal from you:
 
 1. RESEARCH: the agent reads the code and asks only for facts that it cannot find, for example an error message.
 2. INNOVATE: the agent explains each possible solution with its pros and cons and the one that it leans towards. You select. It also asks for the issue ID. It shows the issues that it found for the goal, and when it found none, it offers to create one. It also asks which format and lint checks the work must pass, when they are not in its memory, and saves the answer there for the next time. Each question says what it is about, why the agent asks and what happens for each option, so that you can answer without reading the code.
@@ -107,6 +111,12 @@ bash scripts/skills/test-ai-output-scripts-linux.sh
 ```
 
 To test other images, pass their names. This needs network access to pull the images and install `git` in them.
+
+[test-kapability-git-pre-start.sh](scripts/skills/test-kapability-git-pre-start.sh) runs `git-pre-start.sh` of `kapability` against throwaway Git repositories with local bare remotes in a temporary folder. It checks each `next` value, the updates, the conflicts, a worktree, a GitHub SSH remote that is fetched over HTTPS, and the fetch time limit with a fake `ssh` that hangs. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+
+```bash
+bash scripts/skills/test-kapability-git-pre-start.sh
+```
 
 [test-gen-motion-graphics-check.sh](scripts/skills/test-gen-motion-graphics-check.sh) builds a small page with `build_html.py` of `gen-motion-graphics` in a temporary folder. It checks that no line of the page starts with `.` and a letter (Slack shows such a page as a binary file), and that `render_video.py --check` passes on the page and fails on a copy that has such lines. It needs `python3`, `uv` and Google Chrome (or Playwright's Chromium).
 
