@@ -15,6 +15,8 @@
 #   branch=<name>                 empty for a detached HEAD
 #   main=<name>                   the main branch of the remote, for example main or master
 #   remote=<name>                 the upstream remote of the branch, else origin, else the only remote. Empty for none.
+#   github=yes|no                 yes when the remote is on github.com
+#   gh=yes|no                     only with github=yes: whether the GitHub CLI (gh) is installed
 #   on_main=yes|no
 #   worktree=yes|no               yes in a linked worktree
 #   changed=<count>               tracked files with staged or unstaged changes. Untracked files do not count.
@@ -41,9 +43,10 @@
 #
 # Fetch: a GitHub remote with an SSH URL (git@github.com:<owner>/<repo> or ssh://git@github.com/<owner>/<repo>) is
 # fetched over HTTPS, https://github.com/<owner>/<repo>.git, because an SSH key can need an approval that blocks the
-# fetch. A GitHub HTTPS fetch uses `gh auth git-credential` when gh is installed, for private repositories. Other remotes
-# are fetched as they are, with ssh -o BatchMode=yes. Git never prompts. The fetch stops after
-# GIT_PRE_START_FETCH_TIMEOUT seconds (default 30).
+# fetch. A GitHub HTTPS fetch uses `gh auth git-credential` when gh is installed, for private repositories. Without gh,
+# when the HTTPS fetch fails, the script fetches the remote as it is, with git over ssh. Other remotes are fetched as
+# they are. Every ssh call uses -o BatchMode=yes, and Git never prompts. Each fetch stops after
+# GIT_PRE_START_FETCH_TIMEOUT seconds (default 30). GIT_PRE_START_GH names the gh command (default gh), for the tests.
 #
 # Exit codes: 0 success, 1 a conflict or a Git error in update, 2 bad usage, 3 update refused.
 
@@ -70,6 +73,24 @@ timeout_secs=${GIT_PRE_START_FETCH_TIMEOUT:-30}
 refuse() { # reason
   printf 'result=refused\nreason=%s\n' "$1"
   exit 3
+}
+
+# Fetches the main branch from a URL or a remote with the time limit. Sets fetched and fetch_error.
+fetch_main() { # URL or remote
+  if with_timeout "$timeout_secs" git_net fetch --quiet --no-tags "$1" \
+    "+refs/heads/$main:refs/remotes/$remote/$main" > "$tmp/fetch" 2>&1; then
+    fetched=yes
+    fetch_error=""
+  else
+    fm_status=$?
+    fetched=no
+    if [ "$fm_status" -eq 124 ]; then
+      fetch_error="the fetch did not end in $timeout_secs seconds"
+    else
+      fetch_error=$(grep . "$tmp/fetch" | tr '\n' ' ' | sed 's/ *$//')
+      [ -n "$fetch_error" ] || fetch_error="git fetch failed with exit code $fm_status"
+    fi
+  fi
 }
 
 # Runs a command with a time limit. Returns 124 when the time is over.
@@ -145,11 +166,15 @@ if [ -n "$remote" ]; then
   fi
 fi
 
+gh_cmd=${GIT_PRE_START_GH:-gh}
+has_gh=no
+command -v "$gh_cmd" >/dev/null 2>&1 && has_gh=yes
+
 # Git with the settings for the network: no prompt, ssh in batch mode, and gh for GitHub HTTPS credentials.
 git_net() {
-  if [ "$github" = yes ] && command -v gh >/dev/null 2>&1; then
+  if [ "$github" = yes ] && [ "$has_gh" = yes ]; then
     GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" \
-      git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"
+      git -c credential.helper= -c "credential.helper=!\"$gh_cmd\" auth git-credential" "$@"
   else
     GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" git "$@"
   fi
@@ -191,17 +216,14 @@ changed=$(grep -c . "$tmp/status")
 fetched=no
 fetch_error=""
 if [ "$cmd" = check ] && [ -n "$main" ]; then
-  if with_timeout "$timeout_secs" git_net fetch --quiet --no-tags "$fetch_target" \
-    "+refs/heads/$main:refs/remotes/$remote/$main" > "$tmp/fetch" 2>&1; then
-    fetched=yes
-  else
-    fetch_status=$?
-    if [ "$fetch_status" -eq 124 ]; then
-      fetch_error="the fetch did not end in $timeout_secs seconds"
-    else
-      fetch_error=$(grep . "$tmp/fetch" | tr '\n' ' ' | sed 's/ *$//')
-      [ -n "$fetch_error" ] || fetch_error="git fetch failed with exit code $fetch_status"
-    fi
+  fetch_main "$fetch_target"
+  # Without gh, the HTTPS fetch of a private GitHub repository fails. Then fetch the remote as it is, with git over ssh.
+  # With gh, do not: gh gives the HTTPS credentials, and an SSH key can need an approval that blocks the fetch.
+  if [ "$fetched" = no ] && [ "$fetch_target" != "$remote" ] && [ "$has_gh" = no ]; then
+    https_error=$fetch_error
+    fetch_main "$remote"
+    fetch_url=$remote_url
+    [ "$fetched" = no ] && fetch_error="HTTPS: $https_error | SSH: $fetch_error"
   fi
 fi
 
@@ -239,8 +261,9 @@ else
 fi
 
 if [ "$cmd" = check ]; then
-  printf 'git=yes\nbranch=%s\nmain=%s\nremote=%s\non_main=%s\nworktree=%s\nchanged=%s\n' \
-    "$branch" "$main" "$remote" "$on_main" "$worktree" "$changed"
+  printf 'git=yes\nbranch=%s\nmain=%s\nremote=%s\ngithub=%s\n' "$branch" "$main" "$remote" "$github"
+  [ "$github" = yes ] && printf 'gh=%s\n' "$has_gh"
+  printf 'on_main=%s\nworktree=%s\nchanged=%s\n' "$on_main" "$worktree" "$changed"
   sed 's/^/changed_file=/' "$tmp/status"
   printf 'fetch_url=%s\nfetched=%s\n' "$fetch_url" "$fetched"
   [ "$fetched" = no ] && printf 'fetch_error=%s\n' "${fetch_error:-no main branch found}"
