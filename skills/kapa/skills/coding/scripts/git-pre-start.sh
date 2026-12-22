@@ -1,5 +1,5 @@
 #!/bin/sh
-# The pre-start check of kapability: tells whether the current folder is in a Git repository, whether tracked files have
+# The pre-start check of kapa:coding: tells whether the current folder is in a Git repository, whether tracked files have
 # uncommitted changes, and how the current branch compares with the main branch of the remote. Then it can bring the
 # branch up to date. One call gives the agent all the facts, so the agent does not run the Git commands one by one.
 #

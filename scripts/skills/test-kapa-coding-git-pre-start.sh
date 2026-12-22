@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Runs git-pre-start.sh of kapability against throwaway Git repositories in a temporary folder and checks the results.
+# Runs git-pre-start.sh of kapa:coding against throwaway Git repositories in a temporary folder and checks the results.
 # The remotes are local bare repositories. A fake ssh command tests the fetch time limit. It needs no network access.
 #
 # Usage:
-#   bash scripts/skills/test-kapability-git-pre-start.sh
+#   bash scripts/skills/test-kapa-coding-git-pre-start.sh
 #
 # Environment variables:
 #   SH_UNDER_TEST    shell used to run the script (default: /bin/sh)
@@ -14,7 +14,7 @@ set -u
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-SCRIPT="$REPO/skills/kapability/scripts/git-pre-start.sh"
+SCRIPT="$REPO/skills/kapa/skills/coding/scripts/git-pre-start.sh"
 SH_UNDER_TEST="${SH_UNDER_TEST:-/bin/sh}"
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -23,7 +23,7 @@ export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 unset GIT_SSH_COMMAND GIT_PRE_START_FETCH_TIMEOUT
 # GIT_PRE_START_GH is set to a fake gh below, so the results do not depend on whether gh is installed.
 
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/test-kapability-git-pre-start.XXXXXX") || exit 1
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/test-kapa-coding-git-pre-start.XXXXXX") || exit 1
 WORK=$(cd -P "$WORK" && pwd)
 PASSES=0
 FAILS=0

@@ -1,10 +1,12 @@
 ---
-name: kapability
-description: A work protocol for code changes that goes from research to options to finished, proven work. Before it starts, a script checks that the Git branch is clean and up to date with the main branch of the remote, and the agent asks what to do with uncommitted changes. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapability.
+name: coding
+description: A work protocol for code changes that goes from research to options to finished, proven work. Before it starts, a script checks that the Git branch is clean and up to date with the main branch of the remote, and the agent asks what to do with uncommitted changes. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapa:coding, or /coding in an agent that does not show the skill group.
 disable-model-invocation: true
 ---
 
-# kapability
+# kapa:coding
+
+`coding` is a skill in the skill group `kapa`. Some agents, for example Claude Code, show it as `/kapa:coding`, and others as `/coding`. Both names mean this protocol.
 
 You do a code change in 4 modes: RESEARCH, INNOVATE, WORK and PROOF. You move from one mode to the next yourself. The user does not type a signal to change the mode.
 
@@ -20,7 +22,7 @@ The only stops for the user are:
 
 Each question at these stops must explain itself (see [HOW TO ASK](#how-to-ask)).
 
-After `/kapability` is used in a session, this protocol applies to all later work in the same session (see [Later work in the same session](#later-work-in-the-same-session)).
+After `/kapa:coding` is used in a session, this protocol applies to all later work in the same session (see [Later work in the same session](#later-work-in-the-same-session)).
 
 ## HOW TO ASK
 
@@ -76,7 +78,7 @@ Ask about uncommitted changes when `next=ask_changes`. Untracked files do not co
 
 - On the main branch (`on_main=yes`):
   1. "Move them to a new branch and commit (Recommended)": you create a branch with `git switch -c <branch>` (named as [Commit the work](#6-commit-the-work) says) and commit the changed tracked files. The main branch does not change. The work then continues on this branch, after this commit. Recommended because the changes are kept in a commit and the main branch stays clean.
-  2. "Stash them": you run `git stash push -m "kapability pre-start <branch> <yyyy-MM-dd HH:mm>"` and record the hash of the stash commit (`git rev-parse stash@{0}`). Con: the stash list is shared by all worktrees of the repository. Restore with `git stash apply <hash>`, not with `git stash pop`.
+  2. "Stash them": you run `git stash push -m "kapa:coding pre-start <branch> <yyyy-MM-dd HH:mm>"` and record the hash of the stash commit (`git rev-parse stash@{0}`). Con: the stash list is shared by all worktrees of the repository. Restore with `git stash apply <hash>`, not with `git stash pop`.
   3. "Keep them as they are": you do not update the branch, and you tell the user how many commits it is `behind`. WORK does not commit these changes (see the `Baseline` section).
 - On another branch: the same options, but option 1 is "Commit them on `<branch>` (Recommended)": you commit the changed tracked files on the current branch. Recommended because the changes are kept in a commit on the branch where they were made.
 
@@ -335,7 +337,7 @@ Do not say that something works when you did not run or see it.
 
 ## Later work in the same session
 
-After `/kapability` is used in a session, do all later work in the same session with this protocol, also after PROOF. The user does not need to type `/kapability` again. Stop using it only when the user says so.
+After `/kapa:coding` is used in a session, do all later work in the same session with this protocol, also after PROOF. The user does not need to type `/kapa:coding` again. Stop using it only when the user says so.
 
 For each later request:
 
@@ -505,7 +507,7 @@ Choose `<output>` once per session, before the first file is written:
    - `central` is the central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project key>`. The key is `<host>/<owner>/<repo>` from the Git remote, or `local/<project folder name>-<hash of the absolute project path>` when there is no remote or no Git repository. `project` is `.ai` in the project root.
    - `ask=no` means that `.ai` is a symbolic link to the central folder. Use `use` and do not ask.
    - If `central_error` is set, show it to the user. The central folder is not an option then.
-3. Else ask "Where should the kapability findings and report files be stored?", with a choice prompt if the agent has one. Show the options in the `order` from the script: `central`, `project` and `other` ("Other": a folder that the user types). In the question, say that the findings file records the goal, the facts and the selections, that the report file records the evidence that the work is done, and that the choice applies to the whole session. Each option shows its absolute path, and says whether the folder exists already (`central_exists`, `project_exists`). The `central` option says that the files are outside the project and cannot be committed by accident. The `project` option says that the files are in `.ai` in the project root. Mark the option named by `recommended` with "(Recommended)". When `recommended=none`, mark none. For "Other", expand a leading `~`, a relative path is relative to the current folder, and say the resulting absolute path.
+3. Else ask "Where should the kapa:coding findings and report files be stored?", with a choice prompt if the agent has one. Show the options in the `order` from the script: `central`, `project` and `other` ("Other": a folder that the user types). In the question, say that the findings file records the goal, the facts and the selections, that the report file records the evidence that the work is done, and that the choice applies to the whole session. Each option shows its absolute path, and says whether the folder exists already (`central_exists`, `project_exists`). The `central` option says that the files are outside the project and cannot be committed by accident. The `project` option says that the files are in `.ai` in the project root. Mark the option named by `recommended` with "(Recommended)". When `recommended=none`, mark none. For "Other", expand a leading `~`, a relative path is relative to the current folder, and say the resulting absolute path.
 4. If the user chooses `project`, tell the user how to move it to the central folder later: run `/centralize-ai-output` if that skill is installed, or run `sh <skill>/scripts/migrate-ai-output.sh findings done` from the project root (a dry run) and then the same command with `--apply`. Do not run them yourself, and do not offer the migration again.
 5. When `central` is chosen, run `sh <skill>/scripts/ai-output-dir.sh` once before the first write. It creates the folder and its `.project-info`. If a sandbox blocks a write, tell the user to allow writes to that folder (`sh <skill>/scripts/ai-output-dir.sh --root` prints the central root).
 
