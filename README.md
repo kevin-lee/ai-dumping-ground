@@ -35,11 +35,10 @@ aiskills install kevin-lee/ai-dumping-ground
 | Codex | `$kapa:coding` |
 | Antigravity, Grok | `/coding` |
 
-The old name of this skill is `kapability`. `aiskills update` does not change an installed `kapability` into `kapa:coding`. Install `kapa:coding`, then remove the old skill:
+The old name of this skill is `kapability`. `aiskills update` does not change an installed `kapability` into `kapa:coding`. Install `kapa:coding`:
 
 ```
 aiskills install kevin-lee/ai-dumping-ground/skills/kapa/skills/coding
-aiskills remove kapability
 ```
 
 Before it starts, `kapa:coding` runs `skills/kapa/skills/coding/scripts/git-pre-start.sh check`. In one call, this script finds whether the folder is in a Git repository, which tracked files have uncommitted changes, and how the current branch compares with the main branch of the remote. It fetches only the main branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. When the GitHub CLI (`gh`) is not installed, the agent suggests that you install it and continues with `git`: the script fetches a private repository with `git` over SSH when the HTTPS fetch fails, and the agent looks for the issue ID only in the branch name and the commit messages. When tracked files have uncommitted changes, the agent asks you what to do with them: commit them (on the main branch, on a new branch), stash them, or keep them. Then `git-pre-start.sh update` brings the branch up to date: a fast-forward, or a rebase on the main branch when the branch is not on the remote. When the branch is on the remote, or when the main branch has its own commits, the agent asks you first. On a conflict, the script aborts the rebase or the merge, and the agent asks you.
