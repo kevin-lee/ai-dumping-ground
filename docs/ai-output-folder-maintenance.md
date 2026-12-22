@@ -9,7 +9,7 @@ Six skills write into `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project key>`:
 | Skill | Scripts |
 |---|---|
 | `riper-5` | `ai-output-dir.sh`, `ai-output-choices.sh`, `migrate-ai-output.sh` |
-| `kapability` | `ai-output-dir.sh`, `ai-output-choices.sh`, `migrate-ai-output.sh` |
+| `kapa:coding` | `ai-output-dir.sh`, `ai-output-choices.sh`, `migrate-ai-output.sh` |
 | `pr-analysis` | `ai-output-dir.sh`, `ai-output-choices.sh`, `migrate-ai-output.sh` |
 | `gen-motion-graphics` | `ai-output-dir.sh`, `migrate-ai-output.sh`, `video-output-choices.sh` |
 | `gen-doc-page` | `ai-output-dir.sh`, `ai-output-choices.sh`, `migrate-ai-output.sh` |
@@ -72,7 +72,7 @@ Facts found during issue #47:
 ## How to change things
 
 - **The rule text:** change only `assets/Centralize-AI-Output.md`. Do not add the key format or any other detail that the scripts own. Run the tests. After `aiskills update`, users get the note in their next session and can run `/centralize-ai-output install-rule`.
-- **The project key format:** change all six copies of `ai-output-dir.sh` together, and `ai-output-choices.sh` if it is affected. Update the `centralize-ai-output` SKILL.md and `references/help.md`, the SKILL.md and `references/help.md` of the other skills that describe the key (`riper-5`, `kapability`, `pr-analysis`, `gen-motion-graphics`, `gen-doc-page`), README.md and the tests. Do not change the rule.
+- **The project key format:** change all six copies of `ai-output-dir.sh` together, and `ai-output-choices.sh` if it is affected. Update the `centralize-ai-output` SKILL.md and `references/help.md`, the SKILL.md and `references/help.md` of the other skills that describe the key (`riper-5`, `kapa:coding`, `pr-analysis`, `gen-motion-graphics`, `gen-doc-page`), README.md and the tests. Do not change the rule.
 - **The `--check` output or the note:** `ai-output-dir.sh` reads the `outdated <file>` and `broken <file>` lines of `install-rule.sh --check`, and exit code 3. Change both scripts together, and copy `ai-output-dir.sh` to all six skills.
-- **The recommendation rule:** change `ai-output-choices.sh` in `riper-5`, `kapability`, `pr-analysis` and `gen-doc-page` together. `video-output-choices.sh` in `gen-motion-graphics` has its own rule. Update `skills/pr-analysis/references/help.md`, `skills/gen-motion-graphics/references/help.md`, README.md, decision 5 and the tests.
+- **The recommendation rule:** change `ai-output-choices.sh` in `riper-5`, `kapa:coding`, `pr-analysis` and `gen-doc-page` together. `video-output-choices.sh` in `gen-motion-graphics` has its own rule. Update `skills/pr-analysis/references/help.md`, `skills/gen-motion-graphics/references/help.md`, README.md, decision 5 and the tests.
 - **A new agent target:** add it to `install-rule.sh` (the folder, the file, whole file or block), to `script_for` if its skills folder is different, and to the tests and documents.

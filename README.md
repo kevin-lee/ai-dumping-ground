@@ -8,7 +8,7 @@ aiskills install kevin-lee/ai-dumping-ground
 
 ## Table of contents
 
-- [kapability (experimental)](#kapability-experimental)
+- [kapa:coding (experimental)](#kapacoding-experimental)
 - [Skill output folder](#skill-output-folder)
   - [Migration from the old `.ai/` folder](#migration-from-the-old-ai-folder)
   - [centralize-ai-output](#centralize-ai-output)
@@ -22,14 +22,27 @@ aiskills install kevin-lee/ai-dumping-ground
   - [metals-mcp setup](#metals-mcp-setup)
     - [Tests](#tests-3)
 
-## kapability (experimental)
+## kapa:coding (experimental)
 
 > [!WARNING]
-> `kapability` is experimental. Its steps and the format of its files can change.
+> `kapa:coding` is experimental. Its steps and the format of its files can change.
 
-`kapability` is a work protocol for code changes. Run `/kapability` to start it.
+`kapa:coding` is a work protocol for code changes. It is the skill `coding` in the skill group `kapa` (Kapability: work protocols that go from research to finished, proven work). The command to start it depends on the agent:
 
-Before it starts, `kapability` runs `skills/kapability/scripts/git-pre-start.sh check`. In one call, this script finds whether the folder is in a Git repository, which tracked files have uncommitted changes, and how the current branch compares with the main branch of the remote. It fetches only the main branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. When the GitHub CLI (`gh`) is not installed, the agent suggests that you install it and continues with `git`: the script fetches a private repository with `git` over SSH when the HTTPS fetch fails, and the agent looks for the issue ID only in the branch name and the commit messages. When tracked files have uncommitted changes, the agent asks you what to do with them: commit them (on the main branch, on a new branch), stash them, or keep them. Then `git-pre-start.sh update` brings the branch up to date: a fast-forward, or a rebase on the main branch when the branch is not on the remote. When the branch is on the remote, or when the main branch has its own commits, the agent asks you first. On a conflict, the script aborts the rebase or the merge, and the agent asks you.
+| Agent | Command |
+|---|---|
+| Claude Code | `/kapa:coding` |
+| Codex | `$kapa:coding` |
+| Antigravity, Grok | `/coding` |
+
+The old name of this skill is `kapability`. `aiskills update` does not change an installed `kapability` into `kapa:coding`. Install `kapa:coding`, then remove the old skill:
+
+```
+aiskills install kevin-lee/ai-dumping-ground/skills/kapa/skills/coding
+aiskills remove kapability
+```
+
+Before it starts, `kapa:coding` runs `skills/kapa/skills/coding/scripts/git-pre-start.sh check`. In one call, this script finds whether the folder is in a Git repository, which tracked files have uncommitted changes, and how the current branch compares with the main branch of the remote. It fetches only the main branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. When the GitHub CLI (`gh`) is not installed, the agent suggests that you install it and continues with `git`: the script fetches a private repository with `git` over SSH when the HTTPS fetch fails, and the agent looks for the issue ID only in the branch name and the commit messages. When tracked files have uncommitted changes, the agent asks you what to do with them: commit them (on the main branch, on a new branch), stash them, or keep them. Then `git-pre-start.sh update` brings the branch up to date: a fast-forward, or a rebase on the main branch when the branch is not on the remote. When the branch is on the remote, or when the main branch has its own commits, the agent asks you first. On a conflict, the script aborts the rebase or the merge, and the agent asks you.
 
 It has 4 modes, and the agent changes the mode without a signal from you:
 
@@ -42,9 +55,9 @@ Later work in the same session also uses the protocol and updates the same files
 
 ## Skill output folder
 
-`riper-5`, `kapability`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-page` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
+`riper-5`, `kapa:coding`, `pr-analysis`, `gen-motion-graphics` and `gen-doc-page` can write their outputs to one central folder, `${AI_AGENT_OUTPUT_DIR:-~/.ai}/<project>/`, not into the project. Outputs in the central folder are in one location for all projects, and they cannot be committed by accident.
 
-Each skill asks where to store its outputs. `riper-5`, `kapability` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5`, `kapability` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-page` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only doc pages.
+Each skill asks where to store its outputs. `riper-5`, `kapa:coding` and `pr-analysis` offer the project's `.ai/` folder, the central folder and another folder. `gen-motion-graphics` offers `video/` in the current folder, `.ai/video/` in the project root, `video/` in the central folder (with its exact path) and another folder. `riper-5`, `kapa:coding` and `pr-analysis` recommend the project folder and show it first, unless only the central folder exists. Then they recommend the central folder. `gen-motion-graphics` recommends the first folder that exists, in the order shown, and the current folder when none exists. `gen-doc-page` offers the same folders as `pr-analysis`, after `docs/<short-name>/` in the current folder for a folder that holds only doc pages.
 
 `<project>` identifies the project:
 
@@ -58,8 +71,8 @@ Layout:
 ~/.ai/<project>/
 ├── .project-info   kind, remote, and every path that used this folder
 ├── plans/          riper-5 plans
-├── done/           riper-5 plans after review, kapability reports
-├── findings/       kapability findings files
+├── done/           riper-5 plans after review, kapa:coding reports
+├── findings/       kapa:coding findings files
 ├── docs/pr/        pr-analysis reports
 ├── docs/<name>/    gen-doc-page pages (<name>.html and source/)
 └── video/          gen-motion-graphics videos
@@ -69,11 +82,11 @@ Layout:
 
 ### Migration from the old `.ai/` folder
 
-Before this change, the skills wrote to `.ai/` in each project. The skills do not offer to move it, because the project's `.ai/` is also a valid place. When you choose `.ai/`, `riper-5`, `kapability` and `pr-analysis` tell you how to move it later. You can run the migration yourself from the project folder, with `<skill>` as the installed skill folder:
+Before this change, the skills wrote to `.ai/` in each project. The skills do not offer to move it, because the project's `.ai/` is also a valid place. When you choose `.ai/`, `riper-5`, `kapa:coding` and `pr-analysis` tell you how to move it later. You can run the migration yourself from the project folder, with `<skill>` as the installed skill folder:
 
 ```
 sh <skill>/scripts/migrate-ai-output.sh plans done            # riper-5, dry run
-sh <skill>/scripts/migrate-ai-output.sh findings done         # kapability, dry run
+sh <skill>/scripts/migrate-ai-output.sh findings done         # kapa:coding, dry run
 sh <skill>/scripts/migrate-ai-output.sh docs/pr               # pr-analysis, dry run
 sh <skill>/scripts/migrate-ai-output.sh video                 # gen-motion-graphics, dry run
 sh <skill>/scripts/migrate-ai-output.sh --from "$PWD" video   # gen-motion-graphics, old ./video outside Git
@@ -112,10 +125,10 @@ bash scripts/skills/test-ai-output-scripts-linux.sh
 
 To test other images, pass their names. This needs network access to pull the images and install `git` in them.
 
-[test-kapability-git-pre-start.sh](scripts/skills/test-kapability-git-pre-start.sh) runs `git-pre-start.sh` of `kapability` against throwaway Git repositories with local bare remotes in a temporary folder. It checks each `next` value, the updates, the conflicts, a worktree, a GitHub SSH remote that is fetched over HTTPS, the SSH fetch when `gh` is not installed, and the fetch time limit with a fake `ssh` that hangs. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+[test-kapa-coding-git-pre-start.sh](scripts/skills/test-kapa-coding-git-pre-start.sh) runs `git-pre-start.sh` of `kapa:coding` against throwaway Git repositories with local bare remotes in a temporary folder. It checks each `next` value, the updates, the conflicts, a worktree, a GitHub SSH remote that is fetched over HTTPS, the SSH fetch when `gh` is not installed, and the fetch time limit with a fake `ssh` that hangs. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
 
 ```bash
-bash scripts/skills/test-kapability-git-pre-start.sh
+bash scripts/skills/test-kapa-coding-git-pre-start.sh
 ```
 
 [test-gen-motion-graphics-check.sh](scripts/skills/test-gen-motion-graphics-check.sh) builds a small page with `build_html.py` of `gen-motion-graphics` in a temporary folder. It checks that no line of the page starts with `.` and a letter (Slack shows such a page as a binary file), and that `render_video.py --check` passes on the page and fails on a copy that has such lines. It needs `python3`, `uv` and Google Chrome (or Playwright's Chromium).
