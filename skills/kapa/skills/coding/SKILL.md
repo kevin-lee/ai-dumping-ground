@@ -26,7 +26,7 @@ After `/kapa:coding` is used in a session, this protocol applies to all later wo
 
 ## HOW TO ASK
 
-The user must be able to answer each question without reading the code, the research or the findings file. A choice prompt often hides the text before it, and the user can see only the prompt. So put the explanation in the question and in the options, not only in the text before the prompt.
+The user must be able to answer each question without reading the code, the research or the findings file. A choice prompt often hides the text before it, and the user can see only the prompt. So put the explanation in the question and in the options, not only in the text before the prompt. This is for your own questions. When the user asks you a question, answer it in normal text before the prompt (see [When the user asks a question back](#when-the-user-asks-a-question-back)).
 
 Each question gives:
 
@@ -54,6 +54,25 @@ The same question with the explanation:
 - Question: "`loadConfig` (`src/Config.scala:42`) reads only `APP_CONF`. When `APP_CONF` is not set, it ignores `~/.app.conf`, and the app starts with the defaults. How should `loadConfig` find the file?"
 - Option "Fall back to `~/.app.conf` (Recommended)": "Change only `loadConfig`. When `APP_CONF` is not set, it reads `~/.app.conf`. The callers do not change. Recommended because it fixes the bug with the smallest change."
 - Option "Add a `--config` option": "Add a command-line option that the user must give. The 4 callers of `loadConfig` change. Users who start the app without the option still get the defaults."
+
+### When the user asks a question back
+
+The user can answer a choice prompt with a question, for example in "Other", in a note on an option or in a normal message. Answer it before you ask again:
+
+1. Find the facts that the answer needs. Read the code or the documents, or run read-only commands, when you do not know the answer. Do not guess.
+2. Write the answer as normal text in the response, before the choice prompt. Never give the answer only in the question or the options of the prompt, because they have no space for a full answer.
+   - Start with the direct answer. Then explain why, with the facts and `file_path:line_number` when it helps, and an example or a table when it makes the answer clearer.
+   - Give as much detail as the user needs to understand the answer and to select. One sentence is sufficient only when the question needs no more, for example a yes or no question about one fact.
+   - If the user asked more than one question, answer each one.
+   - Say what the answer changes for the decision: which option it makes better or worse, and whether your recommendation changes and why. If it changes nothing, say so.
+   - If you cannot find the answer, say what you do not know and what you checked.
+3. Then show the choice prompt again in the same response, after the full answer. Ask only the questions that are still open, and keep the selections that the user already made, unless the answer changes their options. Update the options when the answer changes them.
+4. Keep the questions of the prompt about the decision. Do not copy the answer into them. If the prompt can hide the text before it, add one short sentence to the question that the user asked about, for example "My answer to your question about the cache is in the text above this prompt." A new fact that the selection depends on also goes into the question or the option, in short form.
+
+Example: the user answers the `loadConfig` question above with "What happens if both files exist?".
+
+- Wrong: no text, and the prompt shows again with the question "`APP_CONF` wins when both exist. How should `loadConfig` find the file?"
+- Right: the text before the prompt says that `loadConfig` reads only the file in `APP_CONF` when it is set, that it does not merge the two files, so a setting that is only in `~/.app.conf` has no effect, what a user sees in that case, and that the recommendation stays the same and why. Then the prompt asks which option to use.
 
 ## PRE-START CHECK
 
@@ -154,7 +173,7 @@ In the same prompt, ask the questions below. Each one also follows [HOW TO ASK](
 - where to store the files, if the folder is not chosen yet (see [OUTPUT FOLDER](#output-folder)).
 - which format and lint checks the work must pass, when they are not in the memory of the agent (see [FORMAT AND LINT REQUIREMENTS](#format-and-lint-requirements)).
 
-If the user asks a question or adds a requirement, answer it, change the options if necessary and ask again. When the selections are made, go to WORK.
+If the user asks a question, write a full answer as normal text before you show the choice prompt again, as [When the user asks a question back](#when-the-user-asks-a-question-back) says. If the user adds a requirement, say in the text how it changes the options, change them if necessary and ask again. When the selections are made, go to WORK.
 
 ## MODE 3: WORK
 
