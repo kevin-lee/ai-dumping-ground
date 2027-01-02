@@ -22,6 +22,11 @@
 #
 # The script deletes nothing. Only the user can open a folder that it creates.
 #
+# The folders above the session folder are shared by all sessions, so the script closes them (mode 100) in each run. A
+# full path to a session folder works as usual, but nothing can list, create or delete an entry of a closed folder. So
+# "mkdir <root>/x" and "rm -rf <root>" fail. Mode 500 is not enough: rm -rf can then list the folders and empties the
+# session folders. To look into the folders or delete them: chmod -R u+rwx <root>. The user root can always do it.
+#
 # Exit codes: 0 success, 1 the folder cannot be created or is not safe to use, 2 bad usage, HOME or TMPDIR.
 #
 # This file is identical in every skill that has it. Change all copies together.
@@ -89,23 +94,59 @@ root=$tmp/$root_name
 here=$(cd -- "$(dirname -- "$0")" && pwd) || exit 1
 project=$(AI_AGENT_OUTPUT_DIR=$root sh "$here/ai-output-dir.sh" --print-only) || exit $?
 
+# Runs a command that creates an entry in a closed folder, and prints its output. Another session can close the folder
+# between the chmod and the command, so it tries again. Mode 300 does not let rm -rf list the folder in that moment.
+create_in() { # closed folder, command...
+  parent=$1
+  shift
+  tries=0
+  while [ "$tries" -lt 50 ]; do
+    chmod 300 "$parent" 2>/dev/null
+    if "$@" 2>/dev/null; then
+      close "$parent"
+      return 0
+    fi
+    tries=$((tries + 1))
+  done
+  close "$parent"
+  return 1
+}
+
+close() { # folder
+  chmod 100 "$1" 2>/dev/null || printf '%s: cannot change the mode of %s\n' "$me" "$1" >&2
+}
+
 umask 077
 mkdir -p -- "$root" 2>/dev/null || die 1 "cannot create $root. If the agent runs in a sandbox, TMPDIR must be a folder that it can write."
 # In a shared folder such as /tmp, another user can create the predictable path first.
 if [ -L "$root" ] || [ -z "$(find "$root" -prune -user "$(id -u)" 2>/dev/null)" ]; then
   die 1 "$root is a symbolic link or belongs to another user. Set TMPDIR to a folder of your own."
 fi
-mkdir -p -- "$project" 2>/dev/null || die 1 "cannot create $project"
+
+# Creates and closes each folder from the root to the project folder.
+rest=${project#"$root"/}
+folder=$root
+while [ -n "$rest" ]; do
+  next=$folder/${rest%%/*}
+  case $rest in
+    */*) rest=${rest#*/} ;;
+    *) rest= ;;
+  esac
+  [ -d "$next" ] || create_in "$folder" mkdir -p -- "$next" || die 1 "cannot create $next"
+  close "$folder"
+  folder=$next
+done
+close "$project"
 
 existed=no
 if [ "$from" = random ]; then
-  dir=$(mktemp -d "$project/$value-random-XXXXXXXX") || die 1 "cannot create a folder in $project"
+  dir=$(create_in "$project" mktemp -d "$project/$value-random-XXXXXXXX") || die 1 "cannot create a folder in $project"
 else
   dir=$project/$name
   if [ -d "$dir" ]; then
     existed=yes
   else
-    mkdir -- "$dir" 2>/dev/null || die 1 "cannot create $dir"
+    create_in "$project" mkdir -p -- "$dir" || die 1 "cannot create $dir"
   fi
 fi
 

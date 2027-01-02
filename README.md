@@ -54,7 +54,11 @@ The agent puts its temporary files in a folder of its own session, so that two s
 
 When the session has no scratchpad, the folder is `${TMPDIR:-/tmp}/kapa/<project>/<session>/`. The check at the start creates it with `skills/kapa/skills/coding/scripts/temp-dir.sh` and prints its path, so the agent does not have to remember a separate step. `<project>` is the same key as in the [skill output folder](#skill-output-folder), and `<session>` comes from the session ID of the agent, for example `claude-<session ID>`. So a session that you close and start again uses the same folder, with its old files if the system did not delete them. When the agent gives no session ID, the name is random, and the agent uses the path from the conversation to open the folder again.
 
-In Claude Code, `kapa:coding` also has a `PreToolUse` hook, `skills/kapa/skills/coding/scripts/temp-dir-hook.py`. After you start the skill, the hook denies each `Bash`, `Write` and `Edit` call that uses the shared parent folder `${TMPDIR:-/tmp}/kapa` directly, and tells the agent how to get its own folder. Commands that only read, for example `ls`, are allowed. The hook reads commands as text, so it cannot see every case, for example a path in a variable. It needs `python3`. Without it, the hook shows a warning and blocks nothing.
+`temp-dir.sh` closes the folders that all sessions share (`${TMPDIR:-/tmp}/kapa` and the project folders in it) with mode 100. The agent can use its session folder in every way, and it can read a different session folder when it knows the full path. But it cannot list a shared folder, create a file in it, or delete it with `rm -rf`. This works in every agent. It does not protect against an agent that deletes a different session folder with its full path, that changes the mode first, or that runs as the user root. To look into the folders yourself or to delete them, open them first. The next run of `temp-dir.sh` closes them again:
+
+```bash
+chmod -R u+rwx "${TMPDIR:-/tmp}/kapa"
+```
 
 In both cases, the agent keeps the folder when the work is done and tells you the path. After the pull request is merged, it asks you whether it can delete the folder. In a scratchpad, it deletes only the subfolder `kapa`. The agent cannot see a merge while it is idle, so it asks at your next request in that session, or when you say that the pull request is merged.
 
@@ -89,7 +93,7 @@ Layout:
 
 ### Temporary work folder of pr-analysis
 
-`pr-analysis` gathers the pull request and writes the source of the report in `${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/`. This folder is not in the output folder. `<session>` comes from the session ID of the agent, so two sessions that analyze the same pull request do not overwrite the files of each other, and a session that you close and start again uses the same folder. In Claude Code, a hook denies direct use of the shared parent folder `${TMPDIR:-/tmp}/pr-analysis`, with the same script and the same limits as in `kapa:coding`. At the end, the agent gives the path and asks whether to delete the folder or keep it for more updates of the report.
+`pr-analysis` gathers the pull request and writes the source of the report in `${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/`. This folder is not in the output folder. `<session>` comes from the session ID of the agent, so two sessions that analyze the same pull request do not overwrite the files of each other, and a session that you close and start again uses the same folder. The shared parent folders are closed in the same way as in `kapa:coding`. At the end, the agent gives the path and asks whether to delete the folder or keep it for more updates of the report.
 
 ### Migration from the old `.ai/` folder
 
@@ -142,13 +146,7 @@ To test other images, pass their names. This needs network access to pull the im
 bash scripts/skills/test-kapa-coding-git-pre-start.sh
 ```
 
-[test-temp-dir-hook.sh](scripts/skills/test-temp-dir-hook.sh) gives hook input to `temp-dir-hook.py` of `kapa:coding` and `pr-analysis` and checks which `Bash`, `Write` and `Edit` calls it denies, and that invalid input gives a warning and does not block. It also runs the hook command from each `SKILL.md` and checks that the copies are identical. It runs none of the commands in the input. It needs `bash`, `jq` and `python3`, and no network access. Set `PYTHON_UNDER_TEST` to use another Python, or `SH_UNDER_TEST` to run the hook command with another shell.
-
-```bash
-bash scripts/skills/test-temp-dir-hook.sh
-```
-
-[test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills and `pr-analysis` against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that each skill in `skills/kapa/` and `pr-analysis` have the script and use it, and that the `SKILL.md` of each skill in `skills/kapa/` uses the scratchpad of the session first. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+[test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills and `pr-analysis` against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that the shared folders are closed, that everything works in a session folder, that `rm -rf` of a shared folder leaves the files of the sessions, and that 40 sessions can start together. It also checks that each skill in `skills/kapa/` and `pr-analysis` have the script and use it, and that the `SKILL.md` of each skill in `skills/kapa/` uses the scratchpad of the session first. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
 
 ```bash
 bash scripts/skills/test-kapa-temp-dir.sh
