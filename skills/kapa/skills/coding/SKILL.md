@@ -2,12 +2,6 @@
 name: coding
 description: A work protocol for code changes that goes from research to options to finished, proven work. Before it starts, a script checks that the Git branch is clean and up to date with the main branch of the remote, and the agent asks what to do with uncommitted changes. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapa:coding, or /coding in an agent that does not show the skill group.
 disable-model-invocation: true
-hooks:
-  PreToolUse:
-    - matcher: "Bash|Write|Edit"
-      hooks:
-        - type: command
-          command: 'for f in "${CLAUDE_PLUGIN_ROOT}/skills/coding/scripts/temp-dir-hook.py" "${CLAUDE_PLUGIN_ROOT}/scripts/temp-dir-hook.py"; do [ -f "$f" ] && exec python3 "$f"; done; echo "kapa:coding: temp-dir-hook.py not found" >&2; exit 1'
 ---
 
 # kapa:coding
@@ -559,7 +553,7 @@ Set `<temp>` once, before you create the first temporary file:
 
 Rules:
 
-- Never build the path from memory. Use only the path that your instructions or a script gave. `$TMPDIR/kapa` is shared by all sessions, so do not create, write or delete anything directly in it. In Claude Code, a hook of this skill denies such calls, but it cannot see every case.
+- Never build the path from memory. Use only the path that your instructions or a script gave. `$TMPDIR/kapa` is shared by all sessions, so do not create, write or delete anything directly in it. `temp-dir.sh` closes it and the project folders in it, so listing them or creating a file in them gives `Permission denied`. That error means that the path is wrong: use `<temp>`, and do not change the mode of these folders. Inside `<temp>`, everything works as usual.
 - A sandbox instruction to use `$TMPDIR` only says where writes are allowed. It does not replace `<temp>`.
 - Create every temporary file and folder inside `<temp>`, not directly in `/tmp` or `$TMPDIR`, and not in the project. For a tool that selects its own temporary location, set `TMPDIR=<temp>` for that command when its files can have the same names in two sessions. The scripts of this skill make their own unique folder and delete it, so they do not need this.
 - Subagents of the session can have the same `<temp>`. Give each subagent that writes files its own subfolder of `<temp>`, and put the path in its prompt.
@@ -579,8 +573,8 @@ When the session was closed and started again, or the context was summarized, ge
 Keep `<temp>` when the work is done. In PROOF, report its path. Ask whether you can delete it only after the pull request of the work is merged. This is the same for `<scratchpad>/kapa` and for a folder from `temp-dir.sh`. If this session used more than one folder, the steps below are for each of them that still exists, and you ask about all of them in one question:
 
 1. You know that the pull request is merged when the user says so, when you merged it on the user's request, or when you see it. At the start of each later request in the session, if a temporary folder of this session still exists and you did not ask yet, check it with `gh pr view <branch> --json state,mergedAt`. When `gh` is not installed or there is no pull request, do not check, and wait until the user says that the work is merged.
-2. List each folder first. Name and delete only what this session created. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of each folder, its size and what is in it. Options: "Delete it": you delete these folders and their content, and this cannot be undone. "Keep it": you delete nothing, and the folders stay until the user or the system deletes them. Recommend "Delete it" when you need no file in them for open work, else "Keep it".
-3. On "Delete it", delete only the folders that the question named, with their full paths. In a scratchpad, delete only the subfolder `kapa`, never the scratchpad itself, because other work of the session can have files there. Do not delete the folders above them, because they can have the folders of other sessions. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
+2. List each folder first. Name and delete only what this session created. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of each folder, its size and what is in it. Options: "Delete it": you delete the content of these folders, and this cannot be undone. "Keep it": you delete nothing, and the folders stay until the user or the system deletes them. Recommend "Delete it" when you need no file in them for open work, else "Keep it".
+3. On "Delete it", delete only the folders that the question named, with their full paths. In a scratchpad, delete only the subfolder `kapa`, never the scratchpad itself, because other work of the session can have files there. Do not delete the folders above them, because they can have the folders of other sessions. For a folder from `temp-dir.sh`, run `find "<temp>" -mindepth 1 -delete`, which deletes the content. The empty folder stays, because the folder above it is closed. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
 4. On "Keep it", do not ask again for this pull request.
 
 Never delete a temporary folder without this answer. If the user asks you to delete it earlier, do it.

@@ -433,6 +433,7 @@ expect "no session ID: random folder" "temp_existed=no" "temp_source=random"
 random=$(value temp_dir)
 run "$W" check --temp-name "${random##*/}"
 expect "--temp-name opens the random folder again" "temp_dir=$random" "temp_existed=yes" "temp_source=name" "next=up_to_date"
+chmod u+r "${random%/*}" # temp-dir.sh closes this folder, so nothing can list it
 [ "$(find "${random%/*}" -name 'claude-random-*' | grep -c .)" -eq 1 ]
 check "--temp-name creates no second random folder" $?
 
@@ -475,6 +476,7 @@ if [ -n "$TMPDIR_BEFORE" ]; then export TMPDIR=$TMPDIR_BEFORE; else unset TMPDIR
 echo
 echo "$PASSES passed, $FAILS failed"
 if [ "$FAILS" -eq 0 ] && [ -z "${KEEP_TEST_DIR:-}" ]; then
+  chmod -R u+rwx "$WORK" # temp-dir.sh closes the shared folders
   rm -rf "$WORK"
 else
   echo "work folder: $WORK"

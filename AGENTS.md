@@ -26,10 +26,11 @@ A skill group is a folder `skills/<group>/` with `.claude-plugin/plugin.json` (i
 - Claude Code (`/kapa:coding`) and Codex (`$kapa:coding`) show the group. Antigravity and Grok show only the skill name (`/coding`). So do not give two skills in this repository the same skill name, also not in different groups.
 - Each skill in `skills/kapa/` puts the temporary files of the agent in `<scratchpad>/kapa` when the session has a scratchpad directory, and else in the folder that `scripts/temp-dir.sh` prints, one for each project and each agent session. It deletes only its own folder, never the scratchpad. A new skill in the group needs its own identical copy of `temp-dir.sh` and `ai-output-dir.sh` (`temp-dir.sh` runs it to get the project key), and a `TEMPORARY FOLDER` section in its `SKILL.md`. `pr-analysis` has the same copy of `temp-dir.sh` and runs it with `--root pr-analysis`, also when the session has a scratchpad. `bash scripts/skills/test-kapa-temp-dir.sh` checks the copies.
 
-## Temporary folder hook
+## Closed temporary folders
 
-`kapa:coding` and `pr-analysis` have a Claude Code hook in the frontmatter of `SKILL.md`. It runs `scripts/temp-dir-hook.py`, which denies direct use of the folder that all sessions share (`$TMPDIR/kapa`, `$TMPDIR/pr-analysis`). Run `bash scripts/skills/test-temp-dir-hook.sh` after a change.
+`temp-dir.sh` sets mode 100 on the folders that all sessions share: `$TMPDIR/kapa` or `$TMPDIR/pr-analysis`, and each folder down to the project folder. An agent built the shared path from memory and offered to delete it with the files of all sessions, so text in `SKILL.md` was not sufficient. Run `bash scripts/skills/test-kapa-temp-dir.sh` after a change.
 
-- The copies of `temp-dir-hook.py` must be identical. `pr-analysis` runs it with `--root pr-analysis`.
-- The hook command finds the script with `${CLAUDE_PLUGIN_ROOT}`. `${CLAUDE_SKILL_DIR}` is empty in hook commands (Claude Code 2.1.358). For a skill outside a plugin, `CLAUDE_PLUGIN_ROOT` is the skill folder, but the Claude Code documents do not say so. So `pr-analysis` also looks in the folders where Claude Code finds skills.
-- Keep the check that the script exists. `python3` and `dash` exit with 2 for a missing file, and exit code 2 blocks every call.
+- Do not use mode 500 to let agents list the folders. `rm -rf` can then list them too, and it empties the session folders.
+- The project folders must be closed too. Else `rm -rf` of a folder inside the root deletes the sessions in it.
+- Keep the retry in `create_in`. Sessions that start together open and close the same folders.
+- `rm -rf <session folder>` cannot remove the folder itself, so `kapa:coding` empties it with `find "<temp>" -mindepth 1 -delete`. A test that deletes its work folder must run `chmod -R u+rwx` first.

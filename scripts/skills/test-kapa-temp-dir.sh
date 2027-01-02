@@ -118,6 +118,7 @@ run "$P" -- --name "${random##*/}"
 [ "$DIR" = "$random" ] && [ "$EXISTED" = yes ]
 check "--name opens the folder again" $?
 
+chmod 700 "${random%/*}"
 rmdir "$random"
 run "$P" -- --name "${random##*/}"
 [ "$DIR" = "$random" ] && [ "$EXISTED" = no ] && [ -d "$random" ]
@@ -201,6 +202,87 @@ mode=$(find "$first" -prune -perm 700)
 [ "$mode" = "$first" ]
 check "only the user can open the folder" $?
 
+# The folders above the session folders are closed: an agent can pass through them, but it cannot list or change them.
+closed() { # root folder, project folder. Every folder from the project folder up to the root folder has mode 100.
+  local d=$2
+  while :; do
+    [ "$(find "$d" -prune -perm 100 2>/dev/null)" = "$d" ] || return 1
+    [ "$d" != "$1" ] || return 0
+    d=${d%/*}
+  done
+}
+if [ "$(id -u)" -eq 0 ]; then
+  echo "SKIP closed folders: permissions do not stop the user root"
+else
+  C="$WORK/closed-tmp"
+  mkdir -p "$C"
+  K="$C/kapa"
+  run "$P" TMPDIR="$C" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+  s1=$DIR
+  [ "$STATUS" -eq 0 ] && closed "$K" "${s1%/*}"
+  check "the folders above a new session folder are closed" $?
+  run "$P" TMPDIR="$C" CLAUDE_CODE_SESSION_ID=s-2 -- --agent claude
+  s2=$DIR
+  [ "$STATUS" -eq 0 ] && [ -d "$s2" ] && [ "$EXISTED" = no ] && closed "$K" "${s1%/*}"
+  check "a second session gets its folder in the closed folder" $?
+  run "$Q" TMPDIR="$C" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+  [ "$STATUS" -eq 0 ] && [ -d "$DIR" ] && closed "$K" "${DIR%/*}" && closed "$K" "${s1%/*}"
+  check "a second project gets its folder in the closed folder" $?
+  run "$P" TMPDIR="$C" -- --agent claude
+  [ "$STATUS" -eq 0 ] && [ -d "$DIR" ] && closed "$K" "${DIR%/*}"
+  check "a random name works in the closed folder" $?
+  run "$P" TMPDIR="$C" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude --root pr-analysis
+  [ "$STATUS" -eq 0 ] && closed "$C/pr-analysis" "${DIR%/*}"
+  check "--root: the folders are closed too" $?
+
+  # The session can use its folder in every way.
+  (cd "$s1" && mkdir -p a/b && echo one > a/b/f && echo two >> a/b/f && [ "$(wc -l < a/b/f)" -eq 2 ] \
+    && [ "$(find "$s1" -name f)" = "$s1/a/b/f" ] && [ "$(ls "$s1")" = a ] && grep -rq two "$s1" \
+    && [ "$(/bin/pwd)" = "$s1" ] && mv a/b a/c && rm -rf a && [ -z "$(ls -A)" ])
+  check "create, write, read, list, search, move and delete work in the session folder" $?
+  (cd "$s1" && git init -q repo && cd repo && git commit -q --allow-empty -m x && git clone -q . ../clone && git -C ../clone log --oneline | grep -q x)
+  check "git init and git clone work in the session folder" $?
+  echo keep > "$s2/keep.txt"
+  [ "$(cat "$s2/keep.txt")" = keep ] && [ "$(ls "$s2")" = keep.txt ]
+  check "an agent can read and list another session folder with its full path" $?
+
+  # The shared folders do not accept files, and a delete command leaves the session folders.
+  ! (echo x > "$K/log.txt") 2>/dev/null && ! mkdir -p "$K/work" 2>/dev/null && ! mkdir "${s1%/*}/work" 2>/dev/null
+  check "an agent cannot create a file or a folder in the shared folders" $?
+  for d in "$K" "$K/github.com" "$K/github.com/owner" "$K/github.com/owner/repo"; do
+    rm -rf "$d" 2>/dev/null
+    [ "$(cat "$s2/keep.txt" 2>/dev/null)" = keep ] && [ -d "$s1/repo/.git" ]
+    check "rm -rf ${d#"$C"/} leaves the files of the sessions" $?
+  done
+  find "$s1" -mindepth 1 -delete
+  [ -d "$s1" ] && [ -z "$(ls -A "$s1")" ] && [ -f "$s2/keep.txt" ]
+  check "the delete command of SKILL.md empties only the session folder" $?
+
+  # Folders from an earlier version are open.
+  O="$WORK/open-tmp"
+  mkdir -p "$O/kapa/github.com/owner/repo/claude-s-1"
+  echo old > "$O/kapa/github.com/owner/repo/claude-s-1/f"
+  run "$P" TMPDIR="$O" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+  [ "$EXISTED" = yes ] && [ "$(cat "$DIR/f")" = old ] && closed "$O/kapa" "${DIR%/*}"
+  check "folders of an earlier version are closed, and their files stay" $?
+
+  # Sessions that start together open and close the same folders.
+  R="$WORK/race-tmp"
+  mkdir -p "$R"
+  pids=()
+  for i in $(seq 40); do
+    (cd "$P" && TMPDIR="$R" CLAUDE_CODE_SESSION_ID="r-$i" "$SH_UNDER_TEST" "$SCRIPT" --agent claude > "$WORK/race-out-$i" 2>&1) &
+    pids+=($!)
+  done
+  bad=0
+  for pid in "${pids[@]}"; do wait "$pid" || bad=$((bad + 1)); done
+  OUT=$(cat "$WORK"/race-out-*)
+  STATUS="$bad of 40 failed"
+  for i in $(seq 40); do [ -d "$R/kapa/github.com/owner/repo/claude-r-$i" ] || bad=$((bad + 1)); done
+  [ "$bad" -eq 0 ] && closed "$R/kapa" "$R/kapa/github.com/owner/repo"
+  check "40 sessions that start together all get a folder, and the shared folders are closed" $?
+fi
+
 mkdir -p "$WORK/link-tmp" "$WORK/target"
 ln -s "$WORK/target" "$WORK/link-tmp/kapa"
 run "$P" TMPDIR="$WORK/link-tmp" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
@@ -238,6 +320,8 @@ for skill in "$REPO"/skills/kapa/skills/*/; do
   check "kapa:$name forbids a path from memory and the shared folder" $?
   printf '%s\n' "$section" | grep -qF 'List each folder first. Name and delete only what this session created.'
   check "kapa:$name lists the folder before it deletes" $?
+  printf '%s\n' "$section" | grep -qF 'find "<temp>" -mindepth 1 -delete'
+  check "kapa:$name empties a folder from temp-dir.sh, because the folder above it is closed" $?
   printf '%s\n' "$section" | grep -qF 'never the scratchpad itself'
   check "kapa:$name never deletes the scratchpad itself" $?
   printf '%s\n' "$section" | grep -qF 'delete only the folders that the question named'
@@ -262,5 +346,5 @@ check "pr-analysis forbids a path from memory and the shared folder" $?
 
 echo
 echo "$PASSES passed, $FAILS failed"
-if [ "$FAILS" -eq 0 ] && [ "${KEEP_TEST_DIR:-0}" != 1 ]; then rm -rf "$WORK"; else echo "work folder: $WORK"; fi
+if [ "$FAILS" -eq 0 ] && [ "${KEEP_TEST_DIR:-0}" != 1 ]; then chmod -R u+rwx "$WORK" && rm -rf "$WORK"; else echo "work folder: $WORK"; fi
 [ "$FAILS" -eq 0 ]
