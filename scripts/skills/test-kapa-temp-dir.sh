@@ -222,6 +222,18 @@ for skill in "$REPO"/skills/kapa/skills/*/; do
   check "kapa:$name has ai-output-dir.sh, which temp-dir.sh needs" $?
   grep -qF 'scripts/temp-dir.sh --agent' "$skill/SKILL.md"
   check "kapa:$name tells the agent to run temp-dir.sh" $?
+  # The scratchpad comes first, in a subfolder, and temp-dir.sh is only for a session without one.
+  section=$(awk '/^## /{on = ($0 == "## TEMPORARY FOLDER")} on' "$skill/SKILL.md")
+  first=$(printf '%s\n' "$section" | grep -nE '^[0-9]+\. .*<scratchpad>/kapa' | head -n 1 | cut -d: -f1)
+  second=$(printf '%s\n' "$section" | grep -nE '^[0-9]+\. .*no scratchpad.*scripts/temp-dir\.sh --agent' | head -n 1 | cut -d: -f1)
+  [ -n "$first" ] && [ -n "$second" ] && [ "$first" -lt "$second" ]
+  check "kapa:$name uses the scratchpad first, and temp-dir.sh only without one" $?
+  printf '%s\n' "$section" | grep -qF 'never the scratchpad itself'
+  check "kapa:$name never deletes the scratchpad itself" $?
+  printf '%s\n' "$section" | grep -qF 'delete only the folders that the question named'
+  check "kapa:$name deletes each folder of the session that the question named" $?
+  [ -n "$section" ] && ! printf '%s\n' "$section" | grep -qF 'also true when the agent has its own scratch folder'
+  check "kapa:$name does not tell the agent to ignore the scratchpad" $?
 done
 
 # pr-analysis is outside the group and uses its own folder name.
