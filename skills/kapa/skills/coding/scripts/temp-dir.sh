@@ -1,10 +1,11 @@
 #!/bin/sh
 # Creates and prints the temporary folder of the current project and the current agent session:
-#   ${TMPDIR:-/tmp}/kapa/<project key>/<session name>
+#   ${TMPDIR:-/tmp}/<root name>/<project key>/<session name>
 #
 # Usage:
 #   sh temp-dir.sh --agent <agent>   the folder of the current session of this agent
 #   sh temp-dir.sh --name <name>     the folder with this session name, which an earlier run printed
+#   --root <root name>               with --agent or --name: the folder name under TMPDIR. Default: kapa
 #
 #   <agent>         the agent that runs the script: claude, codex, antigravity, grok or another name. The agent says it,
 #                   because an agent that another agent starts can inherit the session ID of the other agent.
@@ -23,7 +24,7 @@
 #
 # Exit codes: 0 success, 1 the folder cannot be created or is not safe to use, 2 bad usage, HOME or TMPDIR.
 #
-# This file is identical in every skill of the group kapa. Change all copies together.
+# This file is identical in every skill that has it. Change all copies together.
 
 set -u
 
@@ -34,19 +35,33 @@ die() { # exit code, message
   exit "$1"
 }
 
-usage="usage: sh $me (--agent <agent> | --name <session name>)"
-[ $# -eq 2 ] || die 2 "$usage"
-case $2 in
-  '' | . | .. | *[!A-Za-z0-9._-]*) die 2 "$1: use only letters, digits, '.', '_' and '-'. $usage" ;;
-esac
+usage="usage: sh $me (--agent <agent> | --name <session name>) [--root <root name>]"
+mode=
+value=
+root_name=kapa
+while [ $# -gt 0 ]; do
+  [ $# -ge 2 ] || die 2 "$usage"
+  case $2 in
+    '' | . | .. | *[!A-Za-z0-9._-]*) die 2 "$1: use only letters, digits, '.', '_' and '-'. $usage" ;;
+  esac
+  case $1 in
+    --agent | --name)
+      [ -z "$mode" ] || die 2 "$usage"
+      mode=$1
+      value=$2 ;;
+    --root) root_name=$2 ;;
+    *) die 2 "$usage" ;;
+  esac
+  shift 2
+done
 
 name=
-case $1 in
+case $mode in
   --name)
     from=name
-    name=$2 ;;
+    name=$value ;;
   --agent)
-    case $2 in
+    case $value in
       claude) id=${CLAUDE_CODE_SESSION_ID:-} ;;
       codex) id=${CODEX_THREAD_ID:-} ;;
       antigravity) id=${ANTIGRAVITY_CONVERSATION_ID:-} ;;
@@ -55,7 +70,7 @@ case $1 in
     esac
     if [ -n "$id" ]; then
       from=session
-      name=$2-$(printf '%s' "$id" | tr -c 'A-Za-z0-9._-' '-')
+      name=$value-$(printf '%s' "$id" | tr -c 'A-Za-z0-9._-' '-')
     else
       from=random
     fi ;;
@@ -68,7 +83,7 @@ case $tmp in
   *) die 2 "TMPDIR must be an absolute path: $tmp" ;;
 esac
 while [ "${tmp%/}" != "$tmp" ]; do tmp=${tmp%/}; done
-root=$tmp/kapa
+root=$tmp/$root_name
 
 # With the temporary root as its output root, ai-output-dir.sh prints <root>/<project key> and creates nothing.
 here=$(cd -- "$(dirname -- "$0")" && pwd) || exit 1
@@ -84,7 +99,7 @@ mkdir -p -- "$project" 2>/dev/null || die 1 "cannot create $project"
 
 existed=no
 if [ "$from" = random ]; then
-  dir=$(mktemp -d "$project/$2-random-XXXXXXXX") || die 1 "cannot create a folder in $project"
+  dir=$(mktemp -d "$project/$value-random-XXXXXXXX") || die 1 "cannot create a folder in $project"
 else
   dir=$project/$name
   if [ -d "$dir" ]; then

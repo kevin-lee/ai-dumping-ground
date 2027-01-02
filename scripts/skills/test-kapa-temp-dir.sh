@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs temp-dir.sh of the kapa skills against throwaway projects in a temporary folder and checks the results.
+# Runs temp-dir.sh of the kapa skills and pr-analysis against throwaway projects in a temporary folder and checks the results.
 # It needs no network access.
 #
 # Usage:
@@ -123,6 +123,34 @@ run "$P" -- --name "${random##*/}"
 [ "$DIR" = "$random" ] && [ "$EXISTED" = no ] && [ -d "$random" ]
 check "--name creates a folder that the system deleted" $?
 
+# Another name for the folder under TMPDIR, for skills outside the group kapa.
+run "$P" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude --root pr-analysis
+[ "$STATUS" -eq 0 ] && [ "$DIR" = "$TMPDIR/pr-analysis/github.com/owner/repo/claude-s-1" ] && [ -d "$DIR" ] && [ "$EXISTED" = no ]
+check "--root: the folder is under the other name" $?
+run "$P" CLAUDE_CODE_SESSION_ID=s-1 -- --root pr-analysis --agent claude
+[ "$DIR" = "$TMPDIR/pr-analysis/github.com/owner/repo/claude-s-1" ] && [ "$EXISTED" = yes ]
+check "--root before --agent: the same folder" $?
+run "$P" -- --name claude-s-1 --root pr-analysis
+[ "$DIR" = "$TMPDIR/pr-analysis/github.com/owner/repo/claude-s-1" ] && [ "$EXISTED" = yes ]
+check "--root with --name opens the folder again" $?
+run "$P" -- --agent claude --root pr-analysis
+case $DIR in "$TMPDIR"/pr-analysis/github.com/owner/repo/claude-random-??????*) true ;; *) false ;; esac
+check "--root without a session ID: random name" $?
+for bad in ../x a/b .. ''; do
+  run "$P" -- --agent claude --root "$bad"
+  [ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+  check "--root '$bad' is an error" $?
+done
+run "$P" -- --root pr-analysis
+[ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+check "--root alone: usage error" $?
+run "$P" -- --agent claude --name x
+[ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+check "--agent and --name together: usage error" $?
+run "$P" -- --agent claude --root
+[ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+check "an option without a value: usage error" $?
+
 # Independent of the output folder, and nothing else is written.
 run "$P" AI_AGENT_OUTPUT_DIR=relative CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
 [ "$DIR" = "$first" ]
@@ -195,6 +223,16 @@ for skill in "$REPO"/skills/kapa/skills/*/; do
   grep -qF 'scripts/temp-dir.sh --agent' "$skill/SKILL.md"
   check "kapa:$name tells the agent to run temp-dir.sh" $?
 done
+
+# pr-analysis is outside the group and uses its own folder name.
+PR="$REPO/skills/pr-analysis"
+cmp -s "$SCRIPT" "$PR/scripts/temp-dir.sh"
+check "pr-analysis has the same temp-dir.sh" $?
+grep -qF 'scripts/temp-dir.sh --root pr-analysis --agent' "$PR/SKILL.md"
+check "pr-analysis tells the agent to run temp-dir.sh" $?
+# shellcheck disable=SC2016 # the text $TMPDIR, not its value
+! grep -rqE '<scratchpad>|\$TMPDIR/pr-analysis' "$PR/SKILL.md" "$PR/references"
+check "pr-analysis does not name a shared work folder" $?
 
 echo
 echo "$PASSES passed, $FAILS failed"
