@@ -52,7 +52,9 @@ It has 4 modes, and the agent changes the mode without a signal from you:
 
 The agent puts its temporary files in a folder of its own session, so that two sessions do not overwrite the files of each other. When the session has a scratchpad directory, for example in Claude Code, the folder is `<scratchpad>/kapa/`. If the scratchpad has a different path after you close the session and start it again, the agent uses the new one and reads its old files from the path in the findings file.
 
-When the session has no scratchpad, the folder is `${TMPDIR:-/tmp}/kapa/<project>/<session>/`. `skills/kapa/skills/coding/scripts/temp-dir.sh` creates it. `<project>` is the same key as in the [skill output folder](#skill-output-folder), and `<session>` comes from the session ID of the agent, for example `claude-<session ID>`. So a session that you close and start again uses the same folder, with its old files if the system did not delete them. When the agent gives no session ID, the name is random, and the agent uses the path from the conversation to open the folder again.
+When the session has no scratchpad, the folder is `${TMPDIR:-/tmp}/kapa/<project>/<session>/`. The check at the start creates it with `skills/kapa/skills/coding/scripts/temp-dir.sh` and prints its path, so the agent does not have to remember a separate step. `<project>` is the same key as in the [skill output folder](#skill-output-folder), and `<session>` comes from the session ID of the agent, for example `claude-<session ID>`. So a session that you close and start again uses the same folder, with its old files if the system did not delete them. When the agent gives no session ID, the name is random, and the agent uses the path from the conversation to open the folder again.
+
+In Claude Code, `kapa:coding` also has a `PreToolUse` hook, `skills/kapa/skills/coding/scripts/temp-dir-hook.py`. After you start the skill, the hook denies each `Bash`, `Write` and `Edit` call that uses the shared parent folder `${TMPDIR:-/tmp}/kapa` directly, and tells the agent how to get its own folder. Commands that only read, for example `ls`, are allowed. The hook reads commands as text, so it cannot see every case, for example a path in a variable. It needs `python3`. Without it, the hook shows a warning and blocks nothing.
 
 In both cases, the agent keeps the folder when the work is done and tells you the path. After the pull request is merged, it asks you whether it can delete the folder. In a scratchpad, it deletes only the subfolder `kapa`. The agent cannot see a merge while it is idle, so it asks at your next request in that session, or when you say that the pull request is merged.
 
@@ -87,7 +89,7 @@ Layout:
 
 ### Temporary work folder of pr-analysis
 
-`pr-analysis` gathers the pull request and writes the source of the report in `${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/`. This folder is not in the output folder. `<session>` comes from the session ID of the agent, so two sessions that analyze the same pull request do not overwrite the files of each other, and a session that you close and start again uses the same folder. At the end, the agent gives the path and asks whether to delete the folder or keep it for more updates of the report.
+`pr-analysis` gathers the pull request and writes the source of the report in `${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/`. This folder is not in the output folder. `<session>` comes from the session ID of the agent, so two sessions that analyze the same pull request do not overwrite the files of each other, and a session that you close and start again uses the same folder. In Claude Code, a hook denies direct use of the shared parent folder `${TMPDIR:-/tmp}/pr-analysis`, with the same script and the same limits as in `kapa:coding`. At the end, the agent gives the path and asks whether to delete the folder or keep it for more updates of the report.
 
 ### Migration from the old `.ai/` folder
 
@@ -134,10 +136,16 @@ bash scripts/skills/test-ai-output-scripts-linux.sh
 
 To test other images, pass their names. This needs network access to pull the images and install `git` in them.
 
-[test-kapa-coding-git-pre-start.sh](scripts/skills/test-kapa-coding-git-pre-start.sh) runs `git-pre-start.sh` of `kapa:coding` against throwaway Git repositories with local bare remotes in a temporary folder. It checks each `next` value, the updates, the conflicts, a worktree, a GitHub SSH remote that is fetched over HTTPS, the SSH fetch when `gh` is not installed, and the fetch time limit with a fake `ssh` that hangs. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+[test-kapa-coding-git-pre-start.sh](scripts/skills/test-kapa-coding-git-pre-start.sh) runs `git-pre-start.sh` of `kapa:coding` against throwaway Git repositories with local bare remotes in a temporary folder. It checks each `next` value, the updates, the conflicts, a worktree, a GitHub SSH remote that is fetched over HTTPS, the SSH fetch when `gh` is not installed, the fetch time limit with a fake `ssh` that hangs, and the temporary folder that `check --agent` prints. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
 
 ```bash
 bash scripts/skills/test-kapa-coding-git-pre-start.sh
+```
+
+[test-temp-dir-hook.sh](scripts/skills/test-temp-dir-hook.sh) gives hook input to `temp-dir-hook.py` of `kapa:coding` and `pr-analysis` and checks which `Bash`, `Write` and `Edit` calls it denies, and that invalid input gives a warning and does not block. It also runs the hook command from each `SKILL.md` and checks that the copies are identical. It runs none of the commands in the input. It needs `bash`, `jq` and `python3`, and no network access. Set `PYTHON_UNDER_TEST` to use another Python, or `SH_UNDER_TEST` to run the hook command with another shell.
+
+```bash
+bash scripts/skills/test-temp-dir-hook.sh
 ```
 
 [test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills and `pr-analysis` against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that each skill in `skills/kapa/` and `pr-analysis` have the script and use it, and that the `SKILL.md` of each skill in `skills/kapa/` uses the scratchpad of the session first. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.

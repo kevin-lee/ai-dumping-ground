@@ -228,6 +228,16 @@ for skill in "$REPO"/skills/kapa/skills/*/; do
   second=$(printf '%s\n' "$section" | grep -nE '^[0-9]+\. .*no scratchpad.*scripts/temp-dir\.sh --agent' | head -n 1 | cut -d: -f1)
   [ -n "$first" ] && [ -n "$second" ] && [ "$first" -lt "$second" ]
   check "kapa:$name uses the scratchpad first, and temp-dir.sh only without one" $?
+  # shellcheck disable=SC2016 # the backticks are text
+  grep -qF 'scripts/git-pre-start.sh check --agent <agent>' "$skill/SKILL.md" \
+    && printf '%s\n' "$section" | grep -qE '^[0-9]+\. .*no scratchpad.*`temp_dir`'
+  check "kapa:$name gets the folder in the pre-start check" $?
+  # shellcheck disable=SC2016 # the text $TMPDIR, not its value
+  printf '%s\n' "$section" | grep -qF 'Never build the path from memory' \
+    && printf '%s\n' "$section" | grep -qF '`$TMPDIR/kapa` is shared by all sessions'
+  check "kapa:$name forbids a path from memory and the shared folder" $?
+  printf '%s\n' "$section" | grep -qF 'List each folder first. Name and delete only what this session created.'
+  check "kapa:$name lists the folder before it deletes" $?
   printf '%s\n' "$section" | grep -qF 'never the scratchpad itself'
   check "kapa:$name never deletes the scratchpad itself" $?
   printf '%s\n' "$section" | grep -qF 'delete only the folders that the question named'
@@ -242,9 +252,13 @@ cmp -s "$SCRIPT" "$PR/scripts/temp-dir.sh"
 check "pr-analysis has the same temp-dir.sh" $?
 grep -qF 'scripts/temp-dir.sh --root pr-analysis --agent' "$PR/SKILL.md"
 check "pr-analysis tells the agent to run temp-dir.sh" $?
+! grep -rqF '<scratchpad>' "$PR/SKILL.md" "$PR/references"
+check "pr-analysis does not use the scratchpad" $?
 # shellcheck disable=SC2016 # the text $TMPDIR, not its value
-! grep -rqE '<scratchpad>|\$TMPDIR/pr-analysis' "$PR/SKILL.md" "$PR/references"
-check "pr-analysis does not name a shared work folder" $?
+grep -qF 'Never build the path from memory' "$PR/SKILL.md" \
+  && [ "$(grep -rhoF '$TMPDIR/pr-analysis' "$PR/SKILL.md" "$PR/references" | grep -c .)" -eq 1 ] \
+  && grep -qF '`$TMPDIR/pr-analysis` is shared by all sessions' "$PR/SKILL.md"
+check "pr-analysis forbids a path from memory and the shared folder" $?
 
 echo
 echo "$PASSES passed, $FAILS failed"

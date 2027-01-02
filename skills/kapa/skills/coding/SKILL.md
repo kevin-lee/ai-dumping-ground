@@ -2,6 +2,12 @@
 name: coding
 description: A work protocol for code changes that goes from research to options to finished, proven work. Before it starts, a script checks that the Git branch is clean and up to date with the main branch of the remote, and the agent asks what to do with uncommitted changes. The agent researches and asks only for facts it cannot find, then shows the possible solutions with pros, cons and its own preference, records the goal, the findings and the user's selections in a findings file, and then does the work without a plan. It adds tests for the current behavior before it changes code, writes new tests before production code, commits the work, fixes formatting and lint failures after the commit and squashes the fixes into the work commits, and stops only when it has evidence that the work is done. At the end, it writes a detailed report file with the evidence. Use when the user invokes /kapa:coding, or /coding in an agent that does not show the skill group.
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: "Bash|Write|Edit"
+      hooks:
+        - type: command
+          command: 'for f in "${CLAUDE_PLUGIN_ROOT}/skills/coding/scripts/temp-dir-hook.py" "${CLAUDE_PLUGIN_ROOT}/scripts/temp-dir-hook.py"; do [ -f "$f" ] && exec python3 "$f"; done; echo "kapa:coding: temp-dir-hook.py not found" >&2; exit 1'
 ---
 
 # kapa:coding
@@ -79,9 +85,9 @@ Example: the user answers the `loadConfig` question above with "What happens if 
 
 Before you do anything else in a session, make sure that the work starts from a clean branch that is up to date with the main branch of the remote. Do it once for each session, at the first start. Later work in the same session does not do it again. The response starts with `[MODE: RESEARCH]`.
 
-`<skill>` is this skill's directory. Do not run the Git commands of the check yourself. `sh <skill>/scripts/git-pre-start.sh check` does them in one call and prints `key=value` lines. It fetches only the main branch of the remote, and it changes no file and no branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. The fetch stops after 30 seconds (`GIT_PRE_START_FETCH_TIMEOUT`).
+`<skill>` is this skill's directory. Do not run the Git commands of the check yourself. `sh <skill>/scripts/git-pre-start.sh check --agent <agent>` does them in one call, gets the temporary folder of the session, and prints `key=value` lines. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. The script fetches only the main branch of the remote, and it changes no file of the project and no branch. For a GitHub remote with an SSH URL, it fetches over HTTPS, so an SSH key that needs an approval does not block it. The fetch stops after 30 seconds (`GIT_PRE_START_FETCH_TIMEOUT`).
 
-1. Run `sh <skill>/scripts/git-pre-start.sh check` from the project folder.
+1. Run `sh <skill>/scripts/git-pre-start.sh check --agent <agent>` from the project folder. When the session has no scratchpad, the path in `temp_dir` is `<temp>` for the session (see [TEMPORARY FOLDER](#temporary-folder)).
 2. If `fetched=no`, tell the user the `fetch_error` in one sentence. The counts then use the last fetched refs, so they can be old. Continue.
 3. If `gh=no`, the remote is on GitHub and the GitHub CLI (`gh`) is not installed. Tell the user once in the session, in one sentence, and suggest that they install it from https://cli.github.com (for example `brew install gh` on macOS) and log in with `gh auth login`. Do not install it yourself, and do not stop. For the rest of the session, use `git` commands instead of `gh` (see [Without gh](#without-gh)).
 4. Do what `next` says:
@@ -89,7 +95,7 @@ Before you do anything else in a session, make sure that the work starts from a 
    - `detached`: HEAD is not on a branch. Tell the user that you do not update it, and start RESEARCH.
    - `up_to_date`: start RESEARCH.
    - `fast_forward`, `rebase`: run `sh <skill>/scripts/git-pre-start.sh update`. Tell the user the `result` in one sentence, for example "I rebased `feature` on `origin/main` (3 commits behind)". Then start RESEARCH.
-   - `ask_changes`: ask about the uncommitted changes (see below). When the selection is done, run `check` again and do what the new `next` says.
+   - `ask_changes`: ask about the uncommitted changes (see below). When the selection is done, run `check` again and do what the new `next` says. If the first run printed `temp_source=random`, use `--temp-name <last part of temp_dir>` and not `--agent`, because `--agent` then creates a new folder.
    - `ask_pushed`: the branch has commits on the remote and is behind `<remote>/<main>`. A rebase needs a force push, so ask. Options: "Merge `<remote>/<main>` into `<branch>` (Recommended)": you run `update merge`, which adds 1 merge commit. "Leave it behind": the work starts `behind` commits behind the main branch.
    - `ask_diverged`: the main branch has `ahead` commits that the remote does not have, and is `behind` commits behind it. Ask. Options: "Rebase the local commits on `<remote>/<main>` (Recommended)": you run `git rebase <remote>/<main>`. Recommended because the commits are not on the remote main branch, so no force push is needed. "Leave it as it is".
 5. If `update` prints `result=conflict`, the script aborted the rebase or the merge, so nothing changed. Show the `conflict_file` lines and ask. Options: "Leave it behind (Recommended)": the work starts from the current commit. "Resolve the conflicts": you run the rebase or the merge again and resolve each conflict, and you show each resolution to the user. If `update` prints `result=refused` or `result=failed`, tell the user the `reason` and continue.
@@ -123,7 +129,7 @@ Write the result of the check in the `Baseline` section of the findings file: th
 Purpose: understand the goal and the current state of the code.
 
 - Do the [PRE-START CHECK](#pre-start-check) first, if this session did not do it yet.
-- Before you create the first temporary file of the session, in any mode, get the folder for it (see [TEMPORARY FOLDER](#temporary-folder)).
+- Put every temporary file in `<temp>`, in any mode. A small trial file in RESEARCH is also a temporary file (see [TEMPORARY FOLDER](#temporary-folder)).
 - Read the code, the tests, the build files, the documents, the Git history and the issue, if there is one.
 - Run read-only commands that help you understand, for example the build or the tests.
 - Do not change files in this mode. Only the pre-start check can change the branch, as the user selects.
@@ -544,15 +550,17 @@ Choosing the folder does not change the mode.
 
 `<temp>` is the folder for all temporary files and folders that you create: logs, trial scripts, downloads, test projects, commit message and issue body files, and so on. Each project and each agent session has its own `<temp>`, because two sessions can select the same file name and then overwrite the files of each other. A session that is closed and started again uses its old temporary files again.
 
-Get `<temp>` once, before you create the first temporary file:
+Set `<temp>` once, before you create the first temporary file:
 
 1. If your instructions for this session name a scratchpad directory, `<temp>` is `<scratchpad>/kapa`. `<scratchpad>` is the path in the instructions. Create the folder with `mkdir -p`. Use only a path that the instructions call the scratchpad. Do not guess it, and do not take it from an environment variable, from a folder that you find, or from the scratchpad of a different session. The subfolder keeps your files apart from the files that other skills and tools of the session put in the scratchpad.
-2. Else the session has no scratchpad. Run `sh <skill>/scripts/temp-dir.sh --agent <agent>` from the project folder. Do this also when you cannot create `<scratchpad>/kapa`, and tell the user the error. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. It creates `${TMPDIR:-/tmp}/kapa/<project key>/<session name>/` and prints `key=value` lines. `<temp>` is the path in `dir`. Do not calculate it yourself.
+2. Else the session has no scratchpad, and `<temp>` is the path in `temp_dir` from the [PRE-START CHECK](#pre-start-check). If the check printed `temp_error` or did not run, or if you cannot write into `temp_dir` because the check ran outside the sandbox, run `sh <skill>/scripts/temp-dir.sh --agent <agent>` from the project folder and use the path in `dir`. Do item 2 also when you cannot create `<scratchpad>/kapa`, and tell the user the error.
 3. Use this path for the rest of the session, also when `TMPDIR` is different in a later command. If a message in the session says that the scratchpad is no longer available or has a new path, get `<temp>` again, and do not write into the old scratchpad. Write the path in the `Temporary folder` line of the findings file when that file exists.
-4. If the script fails, tell the user the error. Do not write temporary files directly into `/tmp`, `$TMPDIR` or the project.
+4. If `temp-dir.sh` fails too, tell the user the error, and do not write temporary files in another place.
 
 Rules:
 
+- Never build the path from memory. Use only the path that your instructions or a script gave. `$TMPDIR/kapa` is shared by all sessions, so do not create, write or delete anything directly in it. In Claude Code, a hook of this skill denies such calls, but it cannot see every case.
+- A sandbox instruction to use `$TMPDIR` only says where writes are allowed. It does not replace `<temp>`.
 - Create every temporary file and folder inside `<temp>`, not directly in `/tmp` or `$TMPDIR`, and not in the project. For a tool that selects its own temporary location, set `TMPDIR=<temp>` for that command when its files can have the same names in two sessions. The scripts of this skill make their own unique folder and delete it, so they do not need this.
 - Subagents of the session can have the same `<temp>`. Give each subagent that writes files its own subfolder of `<temp>`, and put the path in its prompt.
 - Do not write into the temporary folder of a different session, and do not delete it. An earlier folder of this session, from before a restart or a change of the scratchpad, is not the folder of a different session, also when its path has a different ID. You can read it when the findings file that you continue names it.
@@ -571,7 +579,7 @@ When the session was closed and started again, or the context was summarized, ge
 Keep `<temp>` when the work is done. In PROOF, report its path. Ask whether you can delete it only after the pull request of the work is merged. This is the same for `<scratchpad>/kapa` and for a folder from `temp-dir.sh`. If this session used more than one folder, the steps below are for each of them that still exists, and you ask about all of them in one question:
 
 1. You know that the pull request is merged when the user says so, when you merged it on the user's request, or when you see it. At the start of each later request in the session, if a temporary folder of this session still exists and you did not ask yet, check it with `gh pr view <branch> --json state,mergedAt`. When `gh` is not installed or there is no pull request, do not check, and wait until the user says that the work is merged.
-2. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of each folder, its size and what is in it. Options: "Delete it": you delete these folders and their content, and this cannot be undone. "Keep it": you delete nothing, and the folders stay until the user or the system deletes them. Recommend "Delete it" when you need no file in them for open work, else "Keep it".
+2. List each folder first. Name and delete only what this session created. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of each folder, its size and what is in it. Options: "Delete it": you delete these folders and their content, and this cannot be undone. "Keep it": you delete nothing, and the folders stay until the user or the system deletes them. Recommend "Delete it" when you need no file in them for open work, else "Keep it".
 3. On "Delete it", delete only the folders that the question named, with their full paths. In a scratchpad, delete only the subfolder `kapa`, never the scratchpad itself, because other work of the session can have files there. Do not delete the folders above them, because they can have the folders of other sessions. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
 4. On "Keep it", do not ask again for this pull request.
 

@@ -379,6 +379,99 @@ check "bad usage: exit 2" $?
 run "$WORK/plain" update
 expect "update outside Git: result=refused" "result=refused"
 
+# 23. check --agent: the temporary folder of the session, in every case, and the Git facts do not change.
+unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID ANTIGRAVITY_CONVERSATION_ID GROK_SESSION_ID AI_AGENT_OUTPUT_DIR
+mkdir -p "$WORK/temp dir"
+TMPDIR_BEFORE=${TMPDIR-}
+export TMPDIR="$WORK/temp dir"
+
+value() { # key. Prints the value of the first line with this key in OUT.
+  printf '%s\n' "$OUT" | sed -n "s/^$1=//p" | head -n 1
+}
+
+git_lines() { # Prints OUT without the temp_ lines.
+  printf '%s\n' "$OUT" | grep -v '^temp_'
+}
+
+new_setup temp
+run "$W" check
+[ "$STATUS" -eq 0 ] && ! printf '%s\n' "$OUT" | grep -q '^temp_' && [ ! -e "$TMPDIR/kapa" ]
+check "check without --agent: no temp_ lines and no folder" $?
+plain_out=$OUT
+
+export CLAUDE_CODE_SESSION_ID=s-1
+run "$W" check --agent claude
+expect "check --agent: session folder" "temp_existed=no" "temp_source=session" "next=up_to_date"
+dir=$(value temp_dir)
+[ "$STATUS" -eq 0 ] && [ -d "$dir" ] && case $dir in "$TMPDIR"/kapa/*/claude-s-1) true ;; *) false ;; esac
+check "check --agent: temp_dir is the folder of the session, in a TMPDIR with a space" $?
+[ "$(git_lines)" = "$plain_out" ]
+check "check --agent: the other lines are the same as without --agent" $?
+run "$W" check --agent claude
+expect "check --agent again in the same session: the same folder" "temp_dir=$dir" "temp_existed=yes" "temp_source=session"
+
+run "$WORK/plain" check --agent claude
+expect "check --agent outside Git" "temp_source=session" "git=no" "next=none"
+[ "$STATUS" -eq 0 ] && [ -d "$(value temp_dir)" ]
+check "check --agent outside Git: exit 0 and the folder exists" $?
+run "$WORK/noremote" check --agent claude
+expect "check --agent without a remote" "temp_source=session" "next=no_remote"
+run "$WORK/detached/work" check --agent claude
+expect "check --agent with a detached HEAD" "temp_source=session" "next=detached"
+
+mkdir -p "$WORK/project with space"
+git init -q -b main "$WORK/project with space"
+run "$WORK/project with space" check --agent claude
+expect "check --agent in a project path with spaces" "temp_source=session" "git=yes"
+[ -d "$(value temp_dir)" ]
+check "check --agent in a project path with spaces: the folder exists" $?
+
+# No session ID: a random folder, which --temp-name opens again.
+unset CLAUDE_CODE_SESSION_ID
+run "$W" check --agent claude
+expect "no session ID: random folder" "temp_existed=no" "temp_source=random"
+random=$(value temp_dir)
+run "$W" check --temp-name "${random##*/}"
+expect "--temp-name opens the random folder again" "temp_dir=$random" "temp_existed=yes" "temp_source=name" "next=up_to_date"
+[ "$(find "${random%/*}" -name 'claude-random-*' | grep -c .)" -eq 1 ]
+check "--temp-name creates no second random folder" $?
+
+# temp-dir.sh fails: temp_error, and the Git check still works.
+run "$W" check --agent ../x
+[ "$STATUS" -eq 0 ] && [ -n "$(value temp_error)" ] && [ -z "$(value temp_dir)" ] && [ "$(git_lines)" = "$plain_out" ]
+check "a refused agent name: temp_error, same Git lines, exit 0" $?
+mkdir -p "$WORK/skill copy"
+cp "$(dirname "$SCRIPT")"/*.sh "$WORK/skill copy/"
+printf '#!/bin/sh\necho "first line" >&2\necho "second line" >&2\nexit 1\n' > "$WORK/skill copy/temp-dir.sh"
+real_script=$SCRIPT
+SCRIPT="$WORK/skill copy/git-pre-start.sh"
+run "$W" check --agent claude
+expect "a failing temp-dir.sh: temp_error in one line" "temp_error=first line second line" "next=up_to_date"
+[ "$STATUS" -eq 0 ] && [ "$(git_lines)" = "$plain_out" ]
+check "a failing temp-dir.sh: same Git lines, exit 0" $?
+run "$WORK/plain" check --agent claude
+[ "$STATUS" -eq 0 ] && has "temp_error=first line second line" && has "next=none"
+check "a failing temp-dir.sh outside Git: temp_error and next=none" $?
+printf '#!/bin/sh\nexit 7\n' > "$WORK/skill copy/temp-dir.sh"
+run "$W" check --agent claude
+expect "a silent failure of temp-dir.sh: temp_error has the exit code" "temp_error=temp-dir.sh failed with exit code 7"
+rm "$WORK/skill copy/temp-dir.sh"
+run "$W" check --agent claude
+[ "$STATUS" -eq 0 ] && [ -n "$(value temp_error)" ] && has "next=up_to_date"
+check "no temp-dir.sh: temp_error and the Git check still works" $?
+SCRIPT=$real_script
+
+for args in "--agent" "--temp-name" "--agent a --temp-name b" "--agent a --agent b" "--other x" "merge"; do
+  # shellcheck disable=SC2086 # the words are separate arguments
+  run "$W" check $args
+  [ "$STATUS" -eq 2 ]
+  check "check $args: usage error" $?
+done
+run "$W" update --agent claude
+[ "$STATUS" -eq 2 ]
+check "update --agent: usage error" $?
+if [ -n "$TMPDIR_BEFORE" ]; then export TMPDIR=$TMPDIR_BEFORE; else unset TMPDIR; fi
+
 echo
 echo "$PASSES passed, $FAILS failed"
 if [ "$FAILS" -eq 0 ] && [ -z "${KEEP_TEST_DIR:-}" ]; then
