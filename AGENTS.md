@@ -24,3 +24,4 @@ A skill group is a folder `skills/<group>/` with `.claude-plugin/plugin.json` (i
 
 - Set `name` in the `SKILL.md` to the skill name without the group, for example `coding`, not `kapa:coding`. Codex adds the group itself, so it would show `kapa:kapa:coding`.
 - Claude Code (`/kapa:coding`) and Codex (`$kapa:coding`) show the group. Antigravity and Grok show only the skill name (`/coding`). So do not give two skills in this repository the same skill name, also not in different groups.
+- Each skill in `skills/kapa/` puts the temporary files of the agent in the folder that `scripts/temp-dir.sh` prints, one for each project and each agent session. A new skill in the group needs its own identical copy of `temp-dir.sh` and `ai-output-dir.sh` (`temp-dir.sh` runs it to get the project key), and a `TEMPORARY FOLDER` section in its `SKILL.md`. `bash scripts/skills/test-kapa-temp-dir.sh` checks the copies.
