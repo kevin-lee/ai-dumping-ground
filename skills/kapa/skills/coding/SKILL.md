@@ -19,6 +19,7 @@ The only stops for the user are:
 - the selections at the end of INNOVATE
 - the cases in [When to stop during WORK](#when-to-stop-during-work)
 - the question at the end of PROOF about which separate issues to create, when the work found some
+- the question whether you can delete the temporary folder, after the pull request is merged (see [TEMPORARY FOLDER](#temporary-folder))
 
 Each question at these stops must explain itself (see [HOW TO ASK](#how-to-ask)).
 
@@ -122,6 +123,7 @@ Write the result of the check in the `Baseline` section of the findings file: th
 Purpose: understand the goal and the current state of the code.
 
 - Do the [PRE-START CHECK](#pre-start-check) first, if this session did not do it yet.
+- Before you create the first temporary file of the session, in any mode, get the folder for it (see [TEMPORARY FOLDER](#temporary-folder)).
 - Read the code, the tests, the build files, the documents, the Git history and the issue, if there is one.
 - Run read-only commands that help you understand, for example the build or the tests.
 - Do not change files in this mode. Only the pre-start check can change the branch, as the user selects.
@@ -347,6 +349,7 @@ Then do these 3 things:
    - what you did not do or did not check, and why
    - the hash of the stash from the pre-start check, if you stashed changes, and the command that restores it (`git stash apply <hash>`)
    - the absolute paths of the report file and the findings file
+   - the absolute path of the temporary folder, if you created one, and that you will ask about deleting it after the pull request is merged
    - the separate issues from the findings file, in their own section after the result. For each one: the problem, where it is and why it matters.
    - the formatting and lint problems from the findings file, in their own section after the separate issues. For each one: the files, the check that fails, and the command that fixes it, if there is one. Do not ask to create issues for them.
 
@@ -453,6 +456,7 @@ Content:
 - Status: in progress | done | not done
 - Issue: <id or link, or none>
 - Report: <path of the report file, relative to <output>, added in PROOF>
+- Temporary folder: <absolute path, or none, or deleted>
 
 ## Goal
 
@@ -493,7 +497,7 @@ The commands that were run and their results, and other proof for each part of t
 
 Keep the file correct while you work. It is the record of what was found and selected, so that the work can continue in a later session.
 
-If the session continues the work of an earlier session, read its findings file first and continue from there.
+If the session continues the work of an earlier session, read its findings file first and continue from there. The `Temporary folder` line can name the folder of a different session (see [TEMPORARY FOLDER](#temporary-folder)).
 
 ## FORMAT AND LINT REQUIREMENTS
 
@@ -535,3 +539,37 @@ Ask this question together with the selections at the end of INNOVATE, so that t
 If the session continues the work of an earlier session, `<output>` is the folder that holds that findings file. Do not ask. Use the issue ID from that findings file, and do not ask for it again.
 
 Choosing the folder does not change the mode.
+
+## TEMPORARY FOLDER
+
+`<temp>` is the folder for all temporary files and folders that you create: logs, trial scripts, downloads, test projects, commit message and issue body files, and so on. Each project and each agent session has its own `<temp>`, because two sessions can select the same file name and then overwrite the files of each other. A session that is closed and started again gets the same `<temp>`, so you can use your old temporary files.
+
+Get `<temp>` once, before you create the first temporary file:
+
+1. Run `sh <skill>/scripts/temp-dir.sh --agent <agent>` from the project folder. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. It creates `${TMPDIR:-/tmp}/kapa/<project key>/<session name>/` and prints `key=value` lines. `<temp>` is the path in `dir`. Do not calculate it yourself.
+2. Use this path for the rest of the session, also when `TMPDIR` is different in a later command. Write it in the `Temporary folder` line of the findings file when that file exists.
+3. If the script fails, tell the user the error. Do not write temporary files directly into `/tmp`, `$TMPDIR` or the project.
+
+Rules:
+
+- Create every temporary file and folder inside `<temp>`, not directly in `/tmp` or `$TMPDIR`, and not in the project. This is also true when the agent has its own scratch folder. For a tool that selects its own temporary location, set `TMPDIR=<temp>` for that command when its files can have the same names in two sessions. The scripts of this skill make their own unique folder and delete it, so they do not need this.
+- Subagents of the session can have the same `<temp>`. Give each subagent that writes files its own subfolder of `<temp>`, and put the path in its prompt.
+- Do not write into the temporary folder of a different session, and do not delete it. You can read it when the findings file that you continue names it.
+- Files that the user may want to keep, for example the findings file and the report file, go to `<output>` (see [OUTPUT FOLDER](#output-folder)). The system can delete temporary files at any time.
+
+When the session was closed and started again, or the context was summarized, get the same `<temp>` before you write a temporary file:
+
+- If you know the path from the conversation, run `sh <skill>/scripts/temp-dir.sh --name <last part of the path>`. Do this also when the agent has a session ID.
+- Else run the script with `--agent` again. With `source=session`, it gives the same folder. With `source=random`, the agent gives no session ID, so the folder is new.
+- `existed=yes` means that the old files are still there, so you can use them. `existed=no` means that the system deleted them, or that the folder is new.
+
+### Delete the temporary folder after the merge
+
+Keep `<temp>` when the work is done. In PROOF, report its path. Ask whether you can delete it only after the pull request of the work is merged:
+
+1. You know that the pull request is merged when the user says so, when you merged it on the user's request, or when you see it. At the start of each later request in the session, if `<temp>` still exists and you did not ask yet, check it with `gh pr view <branch> --json state,mergedAt`. When `gh` is not installed or there is no pull request, do not check, and wait until the user says that the work is merged.
+2. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of `<temp>`, its size and what is in it. Options: "Delete it": you delete this folder and its content, and this cannot be undone. "Keep it": you delete nothing, and the folder stays until the user or the system deletes it. Recommend "Delete it" when you need no file in it for open work, else "Keep it".
+3. On "Delete it", delete only `<temp>`, with its full path. Do not delete the folders above it, because they can have the folders of other sessions. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
+4. On "Keep it", do not ask again for this pull request.
+
+Never delete `<temp>` without this answer. If the user asks you to delete it earlier, do it.

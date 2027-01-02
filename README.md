@@ -50,6 +50,8 @@ It has 4 modes, and the agent changes the mode without a signal from you:
 3. WORK: the agent records the goal, the findings and your selections in a findings file. This file is not a plan. The agent adds tests for the current behavior, writes the new tests before the production code, and keeps the tests sufficient while it works. When it finds a problem that is not part of the goal, it does not fix it. It records the problem as a separate issue. When the work is done, the agent commits it on a work branch, without a push. The commit message never starts with `#`, because Git removes such a line when it opens the message in an editor. With an issue ID, the message starts with `Close #123:`, `Fix #123:` or `Issue #123:`, also when the recent commits start with `#123:`. Then it runs the format check and the linters, fixes the failures in the files that the work changed, and squashes the fixes into the work commits. A formatting problem or a lint failure is not a separate issue.
 4. PROOF: the agent checks that tests cover each change, runs the tests, the build and the linters, and writes a detailed report file with the evidence. It reports the separate issues and asks which of them to create as issues. It also reports the formatting and lint problems that it did not fix, with the command that fixes them, so that you can handle them. It does not offer issues for them.
 
+The agent puts its temporary files in `${TMPDIR:-/tmp}/kapa/<project>/<session>/`, so that two sessions do not overwrite the files of each other. `skills/kapa/skills/coding/scripts/temp-dir.sh` creates this folder. `<project>` is the same key as in the [skill output folder](#skill-output-folder), and `<session>` comes from the session ID of the agent, for example `claude-<session ID>`. So a session that you close and start again uses the same folder, with its old files if the system did not delete them. When the agent gives no session ID, the name is random, and the agent uses the path from the conversation to open the folder again. The agent keeps the folder when the work is done and tells you the path. After the pull request is merged, it asks you whether it can delete the folder. The agent cannot see a merge while it is idle, so it asks at your next request in that session, or when you say that the pull request is merged.
+
 Later work in the same session also uses the protocol and updates the same files. The findings files go to `findings/` and the report files to `done/` in the [skill output folder](#skill-output-folder).
 
 ## Skill output folder
@@ -128,6 +130,12 @@ To test other images, pass their names. This needs network access to pull the im
 
 ```bash
 bash scripts/skills/test-kapa-coding-git-pre-start.sh
+```
+
+[test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that each skill in `skills/kapa/` has the script and uses it. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+
+```bash
+bash scripts/skills/test-kapa-temp-dir.sh
 ```
 
 [test-gen-motion-graphics-check.sh](scripts/skills/test-gen-motion-graphics-check.sh) builds a small page with `build_html.py` of `gen-motion-graphics` in a temporary folder. It checks that no line of the page starts with `.` and a letter (Slack shows such a page as a binary file), and that `render_video.py --check` passes on the page and fails on a copy that has such lines. It needs `python3`, `uv` and Google Chrome (or Playwright's Chromium).

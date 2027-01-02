@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Runs temp-dir.sh of the kapa skills against throwaway projects in a temporary folder and checks the results.
+# It needs no network access.
+#
+# Usage:
+#   bash scripts/skills/test-kapa-temp-dir.sh
+#
+# Environment variables:
+#   SH_UNDER_TEST    shell used to run the script (default: /bin/sh)
+#   KEEP_TEST_DIR=1  keep the work folder even when every check passes
+
+# shellcheck disable=SC2319 # each check receives the status of the condition written right before it
+set -u
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO=$(cd "$HERE/../.." && pwd)
+SCRIPT="$REPO/skills/kapa/skills/coding/scripts/temp-dir.sh"
+SH_UNDER_TEST="${SH_UNDER_TEST:-/bin/sh}"
+
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID ANTIGRAVITY_CONVERSATION_ID GROK_SESSION_ID AI_AGENT_OUTPUT_DIR
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/test-kapa-temp-dir.XXXXXX") || exit 1
+WORK=$(cd -P "$WORK" && pwd)
+PASSES=0
+FAILS=0
+mkdir -p "$WORK/home" "$WORK/tmp"
+export HOME="$WORK/home" TMPDIR="$WORK/tmp"
+ROOT="$TMPDIR/kapa"
+
+check() { # name, status
+  if [ "$2" -eq 0 ]; then
+    echo "PASS $1"
+    PASSES=$((PASSES + 1))
+  else
+    echo "FAIL $1"
+    printf '  exit %s, output:\n%s\n' "$STATUS" "$OUT" | sed 's/^/    /'
+    FAILS=$((FAILS + 1))
+  fi
+}
+
+run() { # folder, [NAME=value ...] -- args... Sets OUT, STATUS, DIR and EXISTED.
+  local dir=$1 vars=()
+  shift
+  while [ "$1" != -- ]; do vars+=("$1"); shift; done
+  shift
+  OUT=$(cd "$dir" && env ${vars[@]+"${vars[@]}"} "$SH_UNDER_TEST" "$SCRIPT" "$@" 2>&1)
+  STATUS=$?
+  DIR=$(printf '%s\n' "$OUT" | sed -n 's/^dir=//p')
+  EXISTED=$(printf '%s\n' "$OUT" | sed -n 's/^existed=//p')
+}
+
+P="$WORK/project"
+git init -q -b main "$P"
+git -C "$P" commit -q --allow-empty -m first
+git -C "$P" remote add origin git@github.com:Owner/Repo.git
+Q="$WORK/other"
+git init -q -b main "$Q"
+git -C "$Q" remote add origin https://github.com/owner/other.git
+mkdir -p "$WORK/plain"
+
+# The path: project and session.
+run "$P" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$STATUS" -eq 0 ] && [ "$DIR" = "$ROOT/github.com/owner/repo/claude-s-1" ] && [ -d "$DIR" ] && [ "$EXISTED" = no ]
+check "claude: creates <root>/<project key>/claude-<session ID>" $?
+first="$ROOT/github.com/owner/repo/claude-s-1"
+echo old > "$first/file.txt" || exit 1
+
+run "$P" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$first" ] && [ "$EXISTED" = yes ] && [ "$(cat "$DIR/file.txt")" = old ]
+check "the same session again: same folder, old files are there" $?
+
+run "$P" CLAUDE_CODE_SESSION_ID=s-2 -- --agent claude
+[ "$STATUS" -eq 0 ] && [ -d "$DIR" ] && [ "$DIR" != "$first" ] && [ ! -e "$DIR/file.txt" ]
+check "another session: another folder" $?
+
+run "$Q" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$ROOT/github.com/owner/other/claude-s-1" ]
+check "another project: another folder" $?
+
+run "$P" CODEX_THREAD_ID=t-1 CLAUDE_CODE_SESSION_ID=s-1 -- --agent codex
+[ "$DIR" = "$ROOT/github.com/owner/repo/codex-t-1" ]
+check "codex started from claude: uses its own ID" $?
+
+run "$P" ANTIGRAVITY_CONVERSATION_ID=c-1 -- --agent antigravity
+[ "$DIR" = "$ROOT/github.com/owner/repo/antigravity-c-1" ]
+check "antigravity: uses its conversation ID" $?
+run "$P" GROK_SESSION_ID=g-1 -- --agent grok
+[ "$DIR" = "$ROOT/github.com/owner/repo/grok-g-1" ]
+check "grok: uses its session ID" $?
+
+mkdir -p "$P/sub/dir"
+run "$P/sub/dir" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$first" ]
+check "a subfolder of the project: same folder" $?
+
+run "$WORK/plain" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$STATUS" -eq 0 ] && case $DIR in "$ROOT"/local/plain-????????/claude-s-1) true ;; *) false ;; esac
+check "outside Git: local project key" $?
+
+# No session ID: random name, opened again by name.
+run "$P" -- --agent claude
+[ "$STATUS" -eq 0 ] && [ -d "$DIR" ] && case $DIR in "$ROOT"/github.com/owner/repo/claude-random-??????*) true ;; *) false ;; esac
+check "no session ID: random name" $?
+random=$DIR
+
+run "$P" CLAUDE_CODE_SESSION_ID=s-1 -- --agent grok
+[ "$STATUS" -eq 0 ] && case $DIR in */grok-random-??????*) true ;; *) false ;; esac
+check "an agent without a known variable does not use the ID of claude" $?
+
+run "$P" -- --agent claude
+[ "$DIR" != "$random" ] && [ "$EXISTED" = no ]
+check "no session ID: a second session gets another folder" $?
+
+run "$P" -- --name "${random##*/}"
+[ "$DIR" = "$random" ] && [ "$EXISTED" = yes ]
+check "--name opens the folder again" $?
+
+rmdir "$random"
+run "$P" -- --name "${random##*/}"
+[ "$DIR" = "$random" ] && [ "$EXISTED" = no ] && [ -d "$random" ]
+check "--name creates a folder that the system deleted" $?
+
+# Independent of the output folder, and nothing else is written.
+run "$P" AI_AGENT_OUTPUT_DIR=relative CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$first" ]
+check "AI_AGENT_OUTPUT_DIR has no effect" $?
+[ -z "$(ls -A "$HOME")" ] && [ -z "$(git -C "$P" status --porcelain)" ]
+check "writes nothing into the home folder or the project" $?
+
+# Worktrees of one project.
+git -C "$P" worktree add -q "$WORK/wt" -b wt 2>/dev/null
+run "$WORK/wt" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$first" ]
+check "a worktree has the project key of its repository" $?
+
+# TMPDIR forms.
+run "$P" TMPDIR="$WORK/tmp///" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$first" ]
+check "TMPDIR with trailing slashes" $?
+mkdir -p "$WORK/with space"
+run "$P" TMPDIR="$WORK/with space" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$DIR" = "$WORK/with space/kapa/github.com/owner/repo/claude-s-1" ] && [ -d "$DIR" ]
+check "TMPDIR with a space" $?
+run "$P" TMPDIR=relative CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$STATUS" -eq 2 ] && [ -z "$DIR" ] && [ ! -e "$P/relative" ]
+check "a relative TMPDIR is an error" $?
+
+# Safety.
+run "$P" CLAUDE_CODE_SESSION_ID='../../x y' -- --agent claude
+[ "$DIR" = "$ROOT/github.com/owner/repo/claude-..-..-x-y" ]
+check "a session ID cannot leave the project folder" $?
+for bad in ../x a/b .. . '' 'a b'; do
+  run "$P" -- --name "$bad"
+  [ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+  check "--name '$bad' is an error" $?
+done
+for bad in ../x a/b '' 'a b'; do
+  run "$P" -- --agent "$bad"
+  [ "$STATUS" -eq 2 ] && [ -z "$DIR" ]
+  check "--agent '$bad' is an error" $?
+done
+run "$P" --
+[ "$STATUS" -eq 2 ]
+check "no arguments: usage error" $?
+run "$P" -- --other x
+[ "$STATUS" -eq 2 ]
+check "an unknown option: usage error" $?
+
+mode=$(find "$first" -prune -perm 700)
+[ "$mode" = "$first" ]
+check "only the user can open the folder" $?
+
+mkdir -p "$WORK/link-tmp" "$WORK/target"
+ln -s "$WORK/target" "$WORK/link-tmp/kapa"
+run "$P" TMPDIR="$WORK/link-tmp" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$STATUS" -eq 1 ] && [ -z "$DIR" ] && [ -z "$(ls -A "$WORK/target")" ]
+check "a kapa folder that is a symbolic link is an error" $?
+
+mkdir -p "$WORK/file-tmp/kapa/github.com/owner/repo"
+: > "$WORK/file-tmp/kapa/github.com/owner/repo/claude-s-1"
+run "$P" TMPDIR="$WORK/file-tmp" CLAUDE_CODE_SESSION_ID=s-1 -- --agent claude
+[ "$STATUS" -eq 1 ] && [ -z "$DIR" ]
+check "a file at the path of the folder is an error" $?
+
+# Every skill in the group has the script and uses it.
+for skill in "$REPO"/skills/kapa/skills/*/; do
+  name=$(basename "$skill")
+  cmp -s "$SCRIPT" "$skill/scripts/temp-dir.sh"
+  check "kapa:$name has the same temp-dir.sh" $?
+  cmp -s "$REPO/skills/kapa/skills/coding/scripts/ai-output-dir.sh" "$skill/scripts/ai-output-dir.sh"
+  check "kapa:$name has ai-output-dir.sh, which temp-dir.sh needs" $?
+  grep -qF 'scripts/temp-dir.sh --agent' "$skill/SKILL.md"
+  check "kapa:$name tells the agent to run temp-dir.sh" $?
+done
+
+echo
+echo "$PASSES passed, $FAILS failed"
+if [ "$FAILS" -eq 0 ] && [ "${KEEP_TEST_DIR:-0}" != 1 ]; then rm -rf "$WORK"; else echo "work folder: $WORK"; fi
+[ "$FAILS" -eq 0 ]
