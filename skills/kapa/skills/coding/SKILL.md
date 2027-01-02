@@ -456,7 +456,7 @@ Content:
 - Status: in progress | done | not done
 - Issue: <id or link, or none>
 - Report: <path of the report file, relative to <output>, added in PROOF>
-- Temporary folder: <absolute path, or none, or deleted>
+- Temporary folder: <absolute path, or each path when the session used more than one, or none, or deleted>
 
 ## Goal
 
@@ -542,34 +542,37 @@ Choosing the folder does not change the mode.
 
 ## TEMPORARY FOLDER
 
-`<temp>` is the folder for all temporary files and folders that you create: logs, trial scripts, downloads, test projects, commit message and issue body files, and so on. Each project and each agent session has its own `<temp>`, because two sessions can select the same file name and then overwrite the files of each other. A session that is closed and started again gets the same `<temp>`, so you can use your old temporary files.
+`<temp>` is the folder for all temporary files and folders that you create: logs, trial scripts, downloads, test projects, commit message and issue body files, and so on. Each project and each agent session has its own `<temp>`, because two sessions can select the same file name and then overwrite the files of each other. A session that is closed and started again uses its old temporary files again.
 
 Get `<temp>` once, before you create the first temporary file:
 
-1. Run `sh <skill>/scripts/temp-dir.sh --agent <agent>` from the project folder. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. It creates `${TMPDIR:-/tmp}/kapa/<project key>/<session name>/` and prints `key=value` lines. `<temp>` is the path in `dir`. Do not calculate it yourself.
-2. Use this path for the rest of the session, also when `TMPDIR` is different in a later command. Write it in the `Temporary folder` line of the findings file when that file exists.
-3. If the script fails, tell the user the error. Do not write temporary files directly into `/tmp`, `$TMPDIR` or the project.
+1. If your instructions for this session name a scratchpad directory, `<temp>` is `<scratchpad>/kapa`. `<scratchpad>` is the path in the instructions. Create the folder with `mkdir -p`. Use only a path that the instructions call the scratchpad. Do not guess it, and do not take it from an environment variable, from a folder that you find, or from the scratchpad of a different session. The subfolder keeps your files apart from the files that other skills and tools of the session put in the scratchpad.
+2. Else the session has no scratchpad. Run `sh <skill>/scripts/temp-dir.sh --agent <agent>` from the project folder. Do this also when you cannot create `<scratchpad>/kapa`, and tell the user the error. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. It creates `${TMPDIR:-/tmp}/kapa/<project key>/<session name>/` and prints `key=value` lines. `<temp>` is the path in `dir`. Do not calculate it yourself.
+3. Use this path for the rest of the session, also when `TMPDIR` is different in a later command. If a message in the session says that the scratchpad is no longer available or has a new path, get `<temp>` again, and do not write into the old scratchpad. Write the path in the `Temporary folder` line of the findings file when that file exists.
+4. If the script fails, tell the user the error. Do not write temporary files directly into `/tmp`, `$TMPDIR` or the project.
 
 Rules:
 
-- Create every temporary file and folder inside `<temp>`, not directly in `/tmp` or `$TMPDIR`, and not in the project. This is also true when the agent has its own scratch folder. For a tool that selects its own temporary location, set `TMPDIR=<temp>` for that command when its files can have the same names in two sessions. The scripts of this skill make their own unique folder and delete it, so they do not need this.
+- Create every temporary file and folder inside `<temp>`, not directly in `/tmp` or `$TMPDIR`, and not in the project. For a tool that selects its own temporary location, set `TMPDIR=<temp>` for that command when its files can have the same names in two sessions. The scripts of this skill make their own unique folder and delete it, so they do not need this.
 - Subagents of the session can have the same `<temp>`. Give each subagent that writes files its own subfolder of `<temp>`, and put the path in its prompt.
-- Do not write into the temporary folder of a different session, and do not delete it. You can read it when the findings file that you continue names it.
+- Do not write into the temporary folder of a different session, and do not delete it. An earlier folder of this session, from before a restart or a change of the scratchpad, is not the folder of a different session, also when its path has a different ID. You can read it when the findings file that you continue names it.
 - Files that the user may want to keep, for example the findings file and the report file, go to `<output>` (see [OUTPUT FOLDER](#output-folder)). The system can delete temporary files at any time.
 
 When the session was closed and started again, or the context was summarized, get the same `<temp>` before you write a temporary file:
 
-- If you know the path from the conversation, run `sh <skill>/scripts/temp-dir.sh --name <last part of the path>`. Do this also when the agent has a session ID.
+- If your instructions name a scratchpad now, `<temp>` is `<scratchpad>/kapa` of this scratchpad, also when the session used a different folder before.
+- Else, if you know the path of a folder from `temp-dir.sh` from the conversation, run `sh <skill>/scripts/temp-dir.sh --name <last part of the path>`. Do this also when the agent has a session ID.
 - Else run the script with `--agent` again. With `source=session`, it gives the same folder. With `source=random`, the agent gives no session ID, so the folder is new.
+- If `<temp>` is not the folder that the session used before, write new files only into the new `<temp>`, and read or copy the old files from the earlier folder. The conversation or the `Temporary folder` line of the findings file has its path. Keep both paths in that line.
 - `existed=yes` means that the old files are still there, so you can use them. `existed=no` means that the system deleted them, or that the folder is new.
 
 ### Delete the temporary folder after the merge
 
-Keep `<temp>` when the work is done. In PROOF, report its path. Ask whether you can delete it only after the pull request of the work is merged:
+Keep `<temp>` when the work is done. In PROOF, report its path. Ask whether you can delete it only after the pull request of the work is merged. This is the same for `<scratchpad>/kapa` and for a folder from `temp-dir.sh`. If this session used more than one folder, the steps below are for each of them that still exists, and you ask about all of them in one question:
 
-1. You know that the pull request is merged when the user says so, when you merged it on the user's request, or when you see it. At the start of each later request in the session, if `<temp>` still exists and you did not ask yet, check it with `gh pr view <branch> --json state,mergedAt`. When `gh` is not installed or there is no pull request, do not check, and wait until the user says that the work is merged.
-2. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of `<temp>`, its size and what is in it. Options: "Delete it": you delete this folder and its content, and this cannot be undone. "Keep it": you delete nothing, and the folder stays until the user or the system deletes it. Recommend "Delete it" when you need no file in it for open work, else "Keep it".
-3. On "Delete it", delete only `<temp>`, with its full path. Do not delete the folders above it, because they can have the folders of other sessions. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
+1. You know that the pull request is merged when the user says so, when you merged it on the user's request, or when you see it. At the start of each later request in the session, if a temporary folder of this session still exists and you did not ask yet, check it with `gh pr view <branch> --json state,mergedAt`. When `gh` is not installed or there is no pull request, do not check, and wait until the user says that the work is merged.
+2. Ask after you finish the request of the user, not before it, with a choice prompt if the agent has one. In the question, name the merged pull request, and give the absolute path of each folder, its size and what is in it. Options: "Delete it": you delete these folders and their content, and this cannot be undone. "Keep it": you delete nothing, and the folders stay until the user or the system deletes them. Recommend "Delete it" when you need no file in them for open work, else "Keep it".
+3. On "Delete it", delete only the folders that the question named, with their full paths. In a scratchpad, delete only the subfolder `kapa`, never the scratchpad itself, because other work of the session can have files there. Do not delete the folders above them, because they can have the folders of other sessions. Then set the `Temporary folder` line of the findings file to `deleted`. If you need a temporary file later, get the folder again.
 4. On "Keep it", do not ask again for this pull request.
 
-Never delete `<temp>` without this answer. If the user asks you to delete it earlier, do it.
+Never delete a temporary folder without this answer. If the user asks you to delete it earlier, do it.
