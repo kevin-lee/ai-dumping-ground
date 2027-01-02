@@ -81,6 +81,10 @@ Layout:
 
 `AI_AGENT_OUTPUT_DIR` changes the root. An absolute path works, and so do `~`, `~/x`, `$HOME/x` and `${HOME}/x`, also when a settings file does not expand them. A relative path or `~user/x` is an error. Each skill has `scripts/ai-output-dir.sh`, which prints the folder for the current project. `--root` prints only the root.
 
+### Temporary work folder of pr-analysis
+
+`pr-analysis` gathers the pull request and writes the source of the report in `${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/`. This folder is not in the output folder. `<session>` comes from the session ID of the agent, so two sessions that analyze the same pull request do not overwrite the files of each other, and a session that you close and start again uses the same folder. At the end, the agent gives the path and asks whether to delete the folder or keep it for more updates of the report.
+
 ### Migration from the old `.ai/` folder
 
 Before this change, the skills wrote to `.ai/` in each project. The skills do not offer to move it, because the project's `.ai/` is also a valid place. When you choose `.ai/`, `riper-5`, `kapa:coding` and `pr-analysis` tell you how to move it later. You can run the migration yourself from the project folder, with `<skill>` as the installed skill folder:
@@ -132,7 +136,7 @@ To test other images, pass their names. This needs network access to pull the im
 bash scripts/skills/test-kapa-coding-git-pre-start.sh
 ```
 
-[test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that each skill in `skills/kapa/` has the script and uses it. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
+[test-kapa-temp-dir.sh](scripts/skills/test-kapa-temp-dir.sh) runs `temp-dir.sh` of the `kapa` skills and `pr-analysis` against throwaway projects in a temporary folder. It checks that a session always gets the same folder, that other sessions and other projects get other folders, the random name when there is no session ID, and the unsafe names and folders that the script refuses. It also checks that each skill in `skills/kapa/` and `pr-analysis` have the script and use it. It needs `bash` and `git`, and no network access. Set `SH_UNDER_TEST` to run the script with another shell, for example `/bin/dash`.
 
 ```bash
 bash scripts/skills/test-kapa-temp-dir.sh

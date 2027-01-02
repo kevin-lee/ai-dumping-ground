@@ -29,17 +29,27 @@ Call `AskUserQuestion` exactly once, before reading any file or running any comm
 3. **Color**, asked as "Which color palette should the report use?": options "Default (Solarized Light / Atom One Dark)" (the `solarized-one-dark` theme from `assets/themes.json`) and "Pick a pastel for me" (a random pastel from `references/design-rules.md`, never the theme). Other accepts a brief such as "blue controls on a mild solarized-light yellow ground".
 4. **References**: option "None". Other accepts file paths, URLs, repository paths, and notes. These are read during analysis and any question they raise gets its own section.
 
-Do not ask about language. The arguments decide it. The output location is the only later question, in step 3.
+Do not ask about language. The arguments decide it. The only later questions are the output location in step 3 and the work folder in step 10.
 
 ## 2. Gather
 
-Run from the repository root:
+First get the work folder. Run from the repository root:
+
+```
+sh <skill>/scripts/temp-dir.sh --root pr-analysis --agent <agent>
+```
+
+`<skill>` is this skill's directory. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. The script creates a folder for this project and this agent session, `${TMPDIR:-/tmp}/pr-analysis/<project key>/<session name>/`, and prints it as `dir=<path>`. `<workdir>` is `<dir>/pr-<N>`. Use it also when the session has a scratchpad directory, because two sessions that analyze the same PR must not write to the same folder. Do not calculate the path yourself, and use the printed path for the rest of the session. If the script fails, tell the user the error and stop.
+
+When the session was closed and started again, or the context was summarized, get the same folder again. If you know the path from the conversation, run `sh <skill>/scripts/temp-dir.sh --root pr-analysis --name <last part of dir>`, else run the first command again. When `<workdir>/content/` has files from an earlier report of this PR, use them only to update that report. For a new report, rename the folder to `content-<yyyyMMdd-HHmmss>` first, because the build reads optional fragments that it finds in `content/`.
+
+Then gather the data:
 
 ```
 node <skill>/scripts/gather.mjs --pr <N> --out <workdir>
 ```
 
-`<skill>` is this skill's directory. `<workdir>` is `<scratchpad>/pr-analysis/pr-<N>/` when the session has a scratchpad directory, otherwise `$TMPDIR/pr-analysis/<repo>-pr-<N>/`. The script fetches the PR's base and head, computes the merge-base (the same point GitHub compares against, never `HEAD~1`), writes every changed file at both commits, the patch, the commit messages, and `meta.json`. It records authors by login only. If it prints a WARNING about local state, keep it for the completion message. The local working tree is never the source of the report.
+The script fetches the PR's base and head, computes the merge-base (the same point GitHub compares against, never `HEAD~1`), writes every changed file at both commits, the patch, the commit messages, and `meta.json`. It records authors by login only. If it prints a WARNING about local state, keep it for the completion message. The local working tree is never the source of the report.
 
 Write the references answer to `<workdir>/references.txt` so the check script can allow links to those hosts.
 
@@ -109,6 +119,14 @@ Report, in this order:
 - One sentence on what the page contains (blocks, groups, findings, extra sections).
 - Which palette (theme or pastel name, or custom from the brief) and font pairing you used.
 - Any warnings: local state from gather, an unknown language code, redactions, syntax colors off and why, WARN lines left standing and why.
+- The absolute path of `<workdir>`, and that it is temporary and has the gathered files and the source of the report.
+
+Then ask whether to delete the work folder, with a choice prompt if the agent has one. In the question, give the absolute path of `<workdir>` and its size, and say that the report is a different file and stays. Options:
+
+- "Keep it for more updates": you delete nothing. You can change the report and build it again without a new analysis. The folder stays until the user or the system deletes it.
+- "Delete it": you delete `<workdir>` and its content. This cannot be undone, and a later change of the report needs a new analysis.
+
+Delete only `<workdir>`, with its full path, and only after this answer. Do not delete the folders above it, because they can have the work folders of other PRs and other sessions. Never delete the report or another file in `<output>`. After a later update of the report in the same session, ask again.
 
 Nothing is committed, pushed, or published.
 

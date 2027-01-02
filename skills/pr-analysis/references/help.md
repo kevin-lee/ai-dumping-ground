@@ -42,6 +42,12 @@ OUTPUT LOCATION (asked after the intake)
   Set AI_AGENT_OUTPUT_DIR to use a root other than ~/.ai.
   The completion message gives the absolute path and a file:// link.
 
+WORK FOLDER (temporary)
+  The gathered files and the source of the page are in
+  ${TMPDIR:-/tmp}/pr-analysis/<project>/<session>/pr-<N>/, so two agent sessions do
+  not overwrite the files of each other. The completion message gives the path and
+  asks whether to delete the folder or keep it for more updates of the report.
+
 WHAT THE PAGE CONTAINS
   Header with ticket, PR, repository, author, branch, base and head commits.
   Findings, optional mechanism figure, changes block by block with live diffs
