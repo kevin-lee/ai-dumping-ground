@@ -4,13 +4,24 @@
 # branch up to date. One call gives the agent all the facts, so the agent does not run the Git commands one by one.
 #
 # Usage:
-#   sh git-pre-start.sh check          fetch the main branch of the remote and print the state. Changes no file and no
-#                                      branch. It only updates refs/remotes/<remote>/<main>.
+#   sh git-pre-start.sh check [--agent <agent> | --temp-name <name>]
+#                                      fetch the main branch of the remote and print the state. Changes no file of the
+#                                      project and no branch. In Git, it only updates refs/remotes/<remote>/<main>.
+#                                      With an option, it also runs temp-dir.sh in the same folder, which creates the
+#                                      temporary folder of the session when it does not exist:
+#       --agent <agent>      the agent that runs the script, as for temp-dir.sh: claude, codex, ...
+#       --temp-name <name>   the last part of the temp_dir that an earlier check printed. Opens that folder again. Use
+#                            it after temp_source=random, because --agent then creates a new folder in each run.
 #   sh git-pre-start.sh update         do what check says in next=fast_forward or next=rebase. Does not fetch.
 #   sh git-pre-start.sh update merge   merge the main branch of the remote into the current branch (not the main
 #                                      branch), for next=ask_pushed when the user selects a merge.
 #
-# Output of check, one key=value per line:
+# Output of check, one key=value per line. The temp_ lines come first, and only with --agent or --temp-name:
+#   temp_dir=<absolute path>      the temporary folder of the session
+#   temp_existed=yes|no           yes: the folder was there before, so it can have files of this session
+#   temp_source=session|random|name   name only with --temp-name
+#   temp_error=<message>          instead of the 3 lines above when temp-dir.sh fails. The Git check continues, and the
+#                                 exit code does not change.
 #   git=yes|no
 #   branch=<name>                 empty for a detached HEAD
 #   main=<name>                   the main branch of the remote, for example main or master
@@ -55,17 +66,38 @@ set -u
 me=git-pre-start.sh
 
 usage() {
-  printf '%s: usage: sh %s check | update [merge]\n' "$me" "$me" >&2
+  printf '%s: usage: sh %s check [--agent <agent> | --temp-name <name>] | update [merge]\n' "$me" "$me" >&2
   exit 2
 }
 
 cmd=${1:-}
 case $cmd in
-  check) [ $# -eq 1 ] || usage ;;
+  check) [ $# -eq 1 ] || { [ $# -eq 3 ] && { [ "$2" = --agent ] || [ "$2" = --temp-name ]; }; } || usage ;;
   update) [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = merge ]; } || usage ;;
   *) usage ;;
 esac
 mode=${2:-}
+
+# Prints the temporary folder of the session, or temp_error.
+print_temp() { # --agent or --name, value
+  pt_dir=$(dirname -- "$0")
+  pt_out=$(sh "$pt_dir/temp-dir.sh" "$1" "$2" 2>&1)
+  pt_status=$?
+  if [ "$pt_status" -eq 0 ]; then
+    printf '%s\n' "$pt_out" | sed -n -e 's/^dir=/temp_dir=/p' -e 's/^existed=/temp_existed=/p' \
+      -e 's/^source=/temp_source=/p'
+  else
+    pt_error=$(printf '%s\n' "$pt_out" | grep . | tr '\n' ' ' | sed 's/ *$//')
+    printf 'temp_error=%s\n' "${pt_error:-temp-dir.sh failed with exit code $pt_status}"
+  fi
+}
+
+if [ "$cmd" = check ]; then
+  case $mode in
+    --agent) print_temp --agent "$3" ;;
+    --temp-name) print_temp --name "$3" ;;
+  esac
+fi
 
 export GIT_TERMINAL_PROMPT=0 GIT_EDITOR=: GIT_MERGE_AUTOEDIT=no
 timeout_secs=${GIT_PRE_START_FETCH_TIMEOUT:-30}

@@ -2,6 +2,12 @@
 name: pr-analysis
 description: Create an interactive, single-file HTML report that explains what a pull request changes and why, block by block with live syntax-colored diffs that show changed lines with expandable context, findings, verification, follow-ups, a theme toggle, a text size control, a color palette switch, and a color vision deficiency palette. Use this whenever the user invokes /pr-analysis, asks for a PR report, PR explainer, PR walkthrough, PR summary page, "explain this PR as a page", "HTML report for PR 123", "help my team understand this PR", or wants a shareable document about a pull request, even if they do not say "report" or "HTML". Do not use it to post review comments on GitHub, that is what code-review does.
 disable-model-invocation: true
+hooks:
+  PreToolUse:
+    - matcher: "Bash|Write|Edit"
+      hooks:
+        - type: command
+          command: 'for d in "${CLAUDE_PLUGIN_ROOT}" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/pr-analysis" "${CLAUDE_PROJECT_DIR}/.claude/skills/pr-analysis"; do f="$d/scripts/temp-dir-hook.py"; [ -f "$f" ] && exec python3 "$f" --root pr-analysis; done; echo "pr-analysis: temp-dir-hook.py not found" >&2; exit 1'
 ---
 
 # pr-analysis
@@ -39,7 +45,7 @@ First get the work folder. Run from the repository root:
 sh <skill>/scripts/temp-dir.sh --root pr-analysis --agent <agent>
 ```
 
-`<skill>` is this skill's directory. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. The script creates a folder for this project and this agent session, `${TMPDIR:-/tmp}/pr-analysis/<project key>/<session name>/`, and prints it as `dir=<path>`. `<workdir>` is `<dir>/pr-<N>`. Use it also when the session has a scratchpad directory, because two sessions that analyze the same PR must not write to the same folder. Do not calculate the path yourself, and use the printed path for the rest of the session. If the script fails, tell the user the error and stop.
+`<skill>` is this skill's directory. `<agent>` is the agent that you are: `claude` for Claude Code, `codex`, `antigravity`, `grok`, or a short name for another agent. The script creates a folder for this project and this agent session, `${TMPDIR:-/tmp}/pr-analysis/<project key>/<session name>/`, and prints it as `dir=<path>`. `<workdir>` is `<dir>/pr-<N>`. Use it also when the session has a scratchpad directory, because two sessions that analyze the same PR must not write to the same folder. Use the printed path for the rest of the session. Never build the path from memory. `$TMPDIR/pr-analysis` is shared by all sessions, so do not create, write or delete anything directly in it. A sandbox instruction to use `$TMPDIR` only says where writes are allowed. In Claude Code, a hook of this skill denies direct use of the shared folder, but it cannot see every case. If the script fails, tell the user the error and stop.
 
 When the session was closed and started again, or the context was summarized, get the same folder again. If you know the path from the conversation, run `sh <skill>/scripts/temp-dir.sh --root pr-analysis --name <last part of dir>`, else run the first command again. When `<workdir>/content/` has files from an earlier report of this PR, use them only to update that report. For a new report, rename the folder to `content-<yyyyMMdd-HHmmss>` first, because the build reads optional fragments that it finds in `content/`.
 
@@ -126,7 +132,7 @@ Then ask whether to delete the work folder, with a choice prompt if the agent ha
 - "Keep it for more updates": you delete nothing. You can change the report and build it again without a new analysis. The folder stays until the user or the system deletes it.
 - "Delete it": you delete `<workdir>` and its content. This cannot be undone, and a later change of the report needs a new analysis.
 
-Delete only `<workdir>`, with its full path, and only after this answer. Do not delete the folders above it, because they can have the work folders of other PRs and other sessions. Never delete the report or another file in `<output>`. After a later update of the report in the same session, ask again.
+List `<workdir>` before you ask. Delete only `<workdir>`, with its full path, and only after this answer. Do not delete the folders above it, because they can have the work folders of other PRs and other sessions. Never delete the report or another file in `<output>`. After a later update of the report in the same session, ask again.
 
 Nothing is committed, pushed, or published.
 
